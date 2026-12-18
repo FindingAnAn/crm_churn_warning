@@ -1,6 +1,6 @@
 # CRM Churn Warning
 
-Mô hình `churn_pu_202612` xếp hạng khách hàng có nguy cơ rời bỏ trong hai tháng tới. Một quan sát là một khách có đơn tại tháng chốt T, khóa `cms_code_enc`. Output gồm điểm rủi ro, cờ cảnh báo và lý do cho khách được chọn.
+Mô hình `churn_pu_20260912` xếp hạng khách hàng có nguy cơ rời bỏ trong hai tháng tới. Một quan sát là một khách có đơn tại tháng chốt T, khóa `cms_code_enc`. Output gồm điểm rủi ro, cờ cảnh báo và lý do cho khách được chọn.
 
 ## Luồng chạy
 
@@ -8,7 +8,7 @@ Mô hình `churn_pu_202612` xếp hạng khách hàng có nguy cơ rời bỏ tr
 2. `features.engineering.cli.generate` tạo snapshot theo tháng. Mô hình đọc `data_window.cus_feature_3m_YYMM_YYMM` từ T−2 đến T. Danh sách feature nằm trong [settings/churn.py](src/settings/churn.py).
 3. [Dataset](src/data/preprocessing/training_dataset/dataset.py) ghép hai tháng nhãn sau T, xét giảm đơn cho khách chưa có nhãn và chia theo thời gian.
 4. [Trainer](src/modeling/training/trainer.py) huấn luyện các XGBoost trên mẫu cân bằng. [Pipeline](src/pipelines/churn/pipeline.py) đánh giá theo nhãn thật, kiểm tra F2 và ROC-AUC, so sánh F2 với lần được chấp nhận trước đó cùng model code.
-5. Model được chấp nhận được lưu tại `CHURN_MODEL_DIR/churn_pu_202612/date=YYYY-MM-DD/`. Bước xuất thay danh sách hiện hành trong `data_static.churn_risk_predictions`. Nếu bị loại, pipeline dừng trước khi ghi dự đoán.
+5. Model được chấp nhận được lưu tại `CHURN_MODEL_DIR/churn_pu_20260912/date=YYYY-MM-DD/`. Bước xuất thay danh sách hiện hành trong `data_static.churn_risk_predictions`. Nếu bị loại, pipeline dừng trước khi ghi dự đoán.
 
 Xem [quy tắc nhãn và ví dụ theo tháng](docs/models/model_card.md) và [prototype độc lập](notebooks/pipeline.ipynb).
 
