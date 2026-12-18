@@ -1,12 +1,15 @@
 """Planning helpers for existing and recomputation window tables."""
 
+import re
 from collections.abc import Sequence
 
 from sqlalchemy import inspect
 from sqlalchemy.engine import Engine
 
 
-def split_tables_to_keep_and_recompute(existing_tables: Sequence[str], recompute_last_n: int) -> tuple[list[str], list[str]]:
+def split_tables_to_keep_and_recompute(
+    existing_tables: Sequence[str], recompute_last_n: int
+) -> tuple[list[str], list[str]]:
     if recompute_last_n <= 0:
         return existing_tables, []
     if len(existing_tables) <= recompute_last_n:
@@ -14,56 +17,39 @@ def split_tables_to_keep_and_recompute(existing_tables: Sequence[str], recompute
     return existing_tables[:-recompute_last_n], existing_tables[-recompute_last_n:]
 
 
-def truncate_tables(engine: Engine, table_names: Sequence[str], logger) -> int:
-    if not table_names:
-        return 0
-
-    truncated = 0
-    with engine.begin() as conn:
-        for table_name in table_names:
-            try:
-                conn.exec_driver_sql(f"TRUNCATE TABLE {table_name};")
-                truncated += 1
-            except Exception as exc:
-                logger.warning(f"Failed to truncate {table_name}: {exc}")
-    return truncated
-
-
-def list_empty_tables(engine: Engine, schema_name: str, table_names: Sequence[str], logger) -> list[str]:
+def list_empty_tables(
+    engine: Engine, schema_name: str, table_names: Sequence[str], logger
+) -> list[str]:
     if not table_names:
         return []
 
     empty_tables = []
     with engine.begin() as conn:
         for table_name in table_names:
-            qualified_name = f'{schema_name}.{table_name}'
-            try:
-                result = conn.exec_driver_sql(
-                    f"SELECT EXISTS (SELECT 1 FROM {qualified_name} LIMIT 1);"
-                )
-                has_rows = bool(result.scalar())
-                if not has_rows:
-                    empty_tables.append(table_name)
-            except Exception as exc:
-                logger.warning(f"Failed to inspect row existence for {qualified_name}: {exc}")
+            if schema_name != "data_window" or not re.fullmatch(
+                r"cus_feature_[0-9]+m_[0-9]{4}_[0-9]{4}", table_name
+            ):
+                raise ValueError("Invalid feature table")
+            qualified_name = f"{schema_name}.{table_name}"
+            result = conn.exec_driver_sql(
+                f"SELECT EXISTS (SELECT 1 FROM {qualified_name} LIMIT 1);"  # noqa: S608
+            )
+            has_rows = bool(result.scalar())
+            if not has_rows:
+                empty_tables.append(table_name)
 
     return empty_tables
 
 
 def list_existing_window_tables(engine: Engine) -> list[str]:
     inspector = inspect(engine)
-    table_names = inspector.get_table_names(schema='data_window')
-    return sorted([name for name in table_names if name.startswith('cus_feature_')])
+    table_names = inspector.get_table_names(schema="data_window")
+    return sorted([name for name in table_names if name.startswith("cus_feature_")])
 
 
-def parse_window_size(table_name: str) -> int | None:
-    parts = table_name.split('_')
-    if len(parts) < 4:
-        return None
-    window_part = parts[2]
-    if not window_part.endswith('m'):
-        return None
-    try:
-        return int(window_part[:-1])
-    except ValueError:
-        return None
+def parse_window_size(table_name: str) -> int:
+    """Validate the snapshot naming contract."""
+    match = re.fullmatch(r"cus_feature_([0-9]+)m_[0-9]{4}_[0-9]{4}", table_name)
+    if not match:
+        raise ValueError(f"Invalid window name: {table_name}")
+    return int(match[1])

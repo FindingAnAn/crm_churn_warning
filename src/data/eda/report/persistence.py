@@ -93,7 +93,7 @@ def _insert_run_log(
         ON CONFLICT (run_id) DO UPDATE SET
             summary_json = CAST(EXCLUDED.summary_json AS JSONB),
             status = EXCLUDED.status
-    """)
+    """)  # noqa: S608
     params = {
         "run_id": run_id,
         "window_end": window_end,
@@ -103,7 +103,8 @@ def _insert_run_log(
         "has_temporal": meta.get("has_temporal", False),
         "is_baseline": meta.get("config", {}).get("is_baseline_run", False),
         "config_json": json.dumps(
-            meta.get("config", {}), ensure_ascii=False,
+            meta.get("config", {}),
+            ensure_ascii=False,
         ),
         "summary_json": json.dumps(summary, ensure_ascii=False, default=str),
         "status": "SUCCESS",
@@ -131,15 +132,22 @@ def _upsert_feature_stats(
     if not miss.empty:
         merged = merged.merge(
             miss[["feature_name", "missing_count", "missing_pct", "has_inf"]],
-            on="feature_name", how="left",
+            on="feature_name",
+            how="left",
         )
     if not out.empty:
         merged = merged.merge(
-            out[[
-                "feature_name", "iqr_outlier_count", "iqr_outlier_pct",
-                "zscore_outlier_count", "zscore_outlier_pct",
-            ]],
-            on="feature_name", how="left",
+            out[
+                [
+                    "feature_name",
+                    "iqr_outlier_count",
+                    "iqr_outlier_pct",
+                    "zscore_outlier_count",
+                    "zscore_outlier_pct",
+                ]
+            ],
+            on="feature_name",
+            how="left",
         )
 
     q = text(f"""
@@ -170,36 +178,38 @@ def _upsert_feature_stats(
             zscore_outlier_count = EXCLUDED.zscore_outlier_count,
             zscore_outlier_pct = EXCLUDED.zscore_outlier_pct,
             created_at = now()
-    """)
+    """)  # noqa: S608
     payload = []
     for _, r in merged.iterrows():
-        payload.append({
-            "run_id": run_id,
-            "feature_name": str(r.get("feature_name")),
-            "mean": _safe_float(r.get("mean")),
-            "median": _safe_float(r.get("median")),
-            "std": _safe_float(r.get("std")),
-            "skew": _safe_float(r.get("skew")),
-            "kurtosis": _safe_float(r.get("kurtosis")),
-            "min_val": _safe_float(r.get("min_val")),
-            "max_val": _safe_float(r.get("max_val")),
-            "p5": _safe_float(r.get("p5")),
-            "p25": _safe_float(r.get("p25")),
-            "p50": _safe_float(r.get("p50")),
-            "p75": _safe_float(r.get("p75")),
-            "p95": _safe_float(r.get("p95")),
-            "missing_count": _safe_int(r.get("missing_count")),
-            "missing_pct": _safe_float(r.get("missing_pct")),
-            "has_inf": bool(r.get("has_inf", False)),
-            "iqr_outlier_count": _safe_int(r.get("iqr_outlier_count")),
-            "iqr_outlier_pct": _safe_float(r.get("iqr_outlier_pct")),
-            "zscore_outlier_count": _safe_int(
-                r.get("zscore_outlier_count"),
-            ),
-            "zscore_outlier_pct": _safe_float(
-                r.get("zscore_outlier_pct"),
-            ),
-        })
+        payload.append(
+            {
+                "run_id": run_id,
+                "feature_name": str(r.get("feature_name")),
+                "mean": _safe_float(r.get("mean")),
+                "median": _safe_float(r.get("median")),
+                "std": _safe_float(r.get("std")),
+                "skew": _safe_float(r.get("skew")),
+                "kurtosis": _safe_float(r.get("kurtosis")),
+                "min_val": _safe_float(r.get("min_val")),
+                "max_val": _safe_float(r.get("max_val")),
+                "p5": _safe_float(r.get("p5")),
+                "p25": _safe_float(r.get("p25")),
+                "p50": _safe_float(r.get("p50")),
+                "p75": _safe_float(r.get("p75")),
+                "p95": _safe_float(r.get("p95")),
+                "missing_count": _safe_int(r.get("missing_count")),
+                "missing_pct": _safe_float(r.get("missing_pct")),
+                "has_inf": bool(r.get("has_inf", False)),
+                "iqr_outlier_count": _safe_int(r.get("iqr_outlier_count")),
+                "iqr_outlier_pct": _safe_float(r.get("iqr_outlier_pct")),
+                "zscore_outlier_count": _safe_int(
+                    r.get("zscore_outlier_count"),
+                ),
+                "zscore_outlier_pct": _safe_float(
+                    r.get("zscore_outlier_pct"),
+                ),
+            }
+        )
 
     with engine.begin() as conn:
         conn.execute(q, payload)
@@ -225,9 +235,10 @@ def _upsert_correlation_pairs(
             correlation = EXCLUDED.correlation,
             method = EXCLUDED.method,
             created_at = now()
-    """)
+    """)  # noqa: S608
     method = report.run_metadata.get("config", {}).get(
-        "correlation_method", "pearson",
+        "correlation_method",
+        "pearson",
     )
     payload = [
         {
@@ -262,7 +273,8 @@ def _upsert_target_analysis(
     if woe is not None and not woe.empty:
         merged = merged.merge(
             woe[["feature_name", "iv", "iv_strength"]],
-            on="feature_name", how="left",
+            on="feature_name",
+            how="left",
         )
 
     q = text(f"""
@@ -278,7 +290,7 @@ def _upsert_target_analysis(
             iv = EXCLUDED.iv,
             iv_strength = EXCLUDED.iv_strength,
             created_at = now()
-    """)
+    """)  # noqa: S608
     payload = [
         {
             "run_id": run_id,
@@ -286,9 +298,7 @@ def _upsert_target_analysis(
             "pb_correlation": _safe_float(r.get("correlation")),
             "pb_p_value": _safe_float(r.get("p_value")),
             "iv": _safe_float(r.get("iv")),
-            "iv_strength": str(r.get("iv_strength"))
-            if pd.notna(r.get("iv_strength"))
-            else None,
+            "iv_strength": str(r.get("iv_strength")) if pd.notna(r.get("iv_strength")) else None,
         }
         for _, r in merged.iterrows()
     ]
@@ -322,7 +332,7 @@ def _upsert_temporal_drift(
             ks_stat = EXCLUDED.ks_stat,
             severity = EXCLUDED.severity,
             created_at = now()
-    """)
+    """)  # noqa: S608
     payload = [
         {
             "run_id": run_id,
@@ -347,16 +357,10 @@ def _upsert_temporal_drift(
 def _safe_float(v: object) -> float | None:
     if v is None or (isinstance(v, float) and pd.isna(v)):
         return None
-    try:
-        return float(v)
-    except (TypeError, ValueError):
-        return None
+    return float(v)
 
 
 def _safe_int(v: object) -> int | None:
     if v is None or (isinstance(v, float) and pd.isna(v)):
         return None
-    try:
-        return int(v)
-    except (TypeError, ValueError):
-        return None
+    return int(v)

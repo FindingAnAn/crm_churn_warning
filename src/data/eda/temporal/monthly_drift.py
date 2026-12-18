@@ -59,12 +59,17 @@ def compute_monthly_drift(
     sorted_months = sorted(dfs_by_month.keys())
     if len(sorted_months) < 2:
         logger.warning(
-            "Temporal drift requires >= 2 months; got %d", len(sorted_months),
+            "Temporal drift requires >= 2 months; got %d",
+            len(sorted_months),
         )
         return pd.DataFrame(
             columns=[
-                "reference_month", "comparison_month",
-                "feature_name", "psi", "ks_stat", "severity",
+                "reference_month",
+                "comparison_month",
+                "feature_name",
+                "psi",
+                "ks_stat",
+                "severity",
             ],
         )
 
@@ -86,14 +91,16 @@ def compute_monthly_drift(
         cmp_df = dfs_by_month[cmp_month]
         for col, prof in profiles.items():
             if col not in cmp_df.columns:
-                rows.append({
-                    "reference_month": ref_month,
-                    "comparison_month": cmp_month,
-                    "feature_name": col,
-                    "psi": None,
-                    "ks_stat": None,
-                    "severity": "ALERT",
-                })
+                rows.append(
+                    {
+                        "reference_month": ref_month,
+                        "comparison_month": cmp_month,
+                        "feature_name": col,
+                        "psi": None,
+                        "ks_stat": None,
+                        "severity": "ALERT",
+                    }
+                )
                 continue
 
             import numpy as np
@@ -102,13 +109,15 @@ def compute_monthly_drift(
             cur_counts = counts_on_profile(cmp_df[col], prof)
             psi = psi_from_counts(train_counts, cur_counts)
             ks = discrete_ks_from_counts(train_counts, cur_counts)
-            rows.append({
-                "reference_month": ref_month,
-                "comparison_month": cmp_month,
-                "feature_name": col,
-                "psi": round(float(psi), 6),
-                "ks_stat": round(float(ks), 6),
-                "severity": _severity(psi),
-            })
+            rows.append(
+                {
+                    "reference_month": ref_month,
+                    "comparison_month": cmp_month,
+                    "feature_name": col,
+                    "psi": round(float(psi), 6),
+                    "ks_stat": round(float(ks), 6),
+                    "severity": _severity(psi),
+                }
+            )
 
     return pd.DataFrame(rows)

@@ -2,38 +2,41 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from sqlalchemy.engine import Engine
 
 from features.engineering.database_utils import build_bccp_src, create_bccp_indexes
 from features.engineering.logging_config import get_logger
 
-logger = get_logger('window_stage_tables')
+logger = get_logger("window_stage_tables")
 
-WINDOW_SOURCE_TABLE = 'data_window._window_source'
-WINDOW_COMPLAINTS_TABLE = 'data_window._window_complaints'
-WINDOW_BCCP_TABLE = 'data_window._window_bccp'
+WINDOW_SOURCE_TABLE = "data_window._window_source"
+WINDOW_COMPLAINTS_TABLE = "data_window._window_complaints"
+WINDOW_BCCP_TABLE = "data_window._window_bccp"
 
 
 def _drop_stage_tables(engine: Engine) -> None:
     with engine.begin() as conn:
         for table_name in (WINDOW_BCCP_TABLE, WINDOW_COMPLAINTS_TABLE, WINDOW_SOURCE_TABLE):
-            try:
-                conn.exec_driver_sql(f"DROP TABLE IF EXISTS {table_name} CASCADE;")
-            except Exception as exc:
-                logger.warning(f"Failed to drop staging table {table_name}: {exc}")
+            conn.exec_driver_sql(f"DROP TABLE IF EXISTS {table_name} CASCADE;")
 
 
 def _ensure_source_indexes(engine: Engine) -> None:
     with engine.begin() as conn:
         statements = [
-            "CREATE INDEX IF NOT EXISTS idx_cms_complaint_code_date ON public.cms_complaint(cms_code_enc, create_complaint_date);",
-            "CREATE INDEX IF NOT EXISTS idx_cms_complaint_date_range ON public.cms_complaint(create_complaint_date);",
+            "CREATE INDEX IF NOT EXISTS idx_cms_complaint_code_date "
+            "ON public.cms_complaint(cms_code_enc, create_complaint_date);",
+            "CREATE INDEX IF NOT EXISTS idx_cms_complaint_date_range "
+            "ON public.cms_complaint(create_complaint_date);",
         ]
         for statement in statements:
             conn.exec_driver_sql(statement)
 
 
 def prepare_stage_tables(engine: Engine, start_date: str, end_date: str) -> None:
+    start_date = date.fromisoformat(start_date).isoformat()
+    end_date = date.fromisoformat(end_date).isoformat()
     logger.info("[WINDOW] Cleaning old staging tables")
     _drop_stage_tables(engine)
 
@@ -63,30 +66,41 @@ def prepare_stage_tables(engine: Engine, start_date: str, end_date: str) -> None
                 COALESCE(SUM(refunded), 0)::bigint AS refunded,
                 COALESCE(SUM(no_accepted), 0)::bigint AS noaccepted,
                 COALESCE(SUM(lost_order), 0)::bigint AS lost_order,
-                SUM(CASE WHEN COALESCE(is_domestic, 0) = 1 THEN 1 ELSE 0 END)::bigint AS intra_province,
-                SUM(CASE WHEN COALESCE(is_domestic, 0) = 0 THEN 1 ELSE 0 END)::bigint AS international,
+                SUM(CASE WHEN COALESCE(is_domestic, 0) = 1 THEN 1 ELSE 0 END)
+                    ::bigint AS intra_province,
+                SUM(CASE WHEN COALESCE(is_domestic, 0) = 0 THEN 1 ELSE 0 END)
+                    ::bigint AS international,
                 COALESCE(AVG(order_score), 0)::double precision AS order_score,
                 COALESCE(AVG(rec_success), 0)::double precision AS satisfaction_score,
                 COALESCE(AVG(weight_kg), 0)::double precision AS weight_kg,
                 COALESCE(AVG(EXTRACT(day FROM sending_time)), 0)::double precision AS lastday,
-                SUM(CASE WHEN UPPER(COALESCE(service_code, '')) = 'C' THEN 1 ELSE 0 END)::bigint AS ser_c,
-                SUM(CASE WHEN UPPER(COALESCE(service_code, '')) = 'E' THEN 1 ELSE 0 END)::bigint AS ser_e,
-                SUM(CASE WHEN UPPER(COALESCE(service_code, '')) = 'M' THEN 1 ELSE 0 END)::bigint AS ser_m,
-                SUM(CASE WHEN UPPER(COALESCE(service_code, '')) = 'P' THEN 1 ELSE 0 END)::bigint AS ser_p,
-                SUM(CASE WHEN UPPER(COALESCE(service_code, '')) = 'R' THEN 1 ELSE 0 END)::bigint AS ser_r,
-                SUM(CASE WHEN UPPER(COALESCE(service_code, '')) = 'U' THEN 1 ELSE 0 END)::bigint AS ser_u,
-                SUM(CASE WHEN UPPER(COALESCE(service_code, '')) = 'L' THEN 1 ELSE 0 END)::bigint AS ser_l,
-                SUM(CASE WHEN UPPER(COALESCE(service_code, '')) = 'Q' THEN 1 ELSE 0 END)::bigint AS ser_q
+                SUM(CASE WHEN UPPER(COALESCE(service_code, '')) = 'C' THEN 1 ELSE 0 END)
+                    ::bigint AS ser_c,
+                SUM(CASE WHEN UPPER(COALESCE(service_code, '')) = 'E' THEN 1 ELSE 0 END)
+                    ::bigint AS ser_e,
+                SUM(CASE WHEN UPPER(COALESCE(service_code, '')) = 'M' THEN 1 ELSE 0 END)
+                    ::bigint AS ser_m,
+                SUM(CASE WHEN UPPER(COALESCE(service_code, '')) = 'P' THEN 1 ELSE 0 END)
+                    ::bigint AS ser_p,
+                SUM(CASE WHEN UPPER(COALESCE(service_code, '')) = 'R' THEN 1 ELSE 0 END)
+                    ::bigint AS ser_r,
+                SUM(CASE WHEN UPPER(COALESCE(service_code, '')) = 'U' THEN 1 ELSE 0 END)
+                    ::bigint AS ser_u,
+                SUM(CASE WHEN UPPER(COALESCE(service_code, '')) = 'L' THEN 1 ELSE 0 END)
+                    ::bigint AS ser_l,
+                SUM(CASE WHEN UPPER(COALESCE(service_code, '')) = 'Q' THEN 1 ELSE 0 END)
+                    ::bigint AS ser_q
             FROM {bccp_src}
             WHERE sending_time >= TIMESTAMP '{start_date}'
-              AND sending_time <= TIMESTAMP '{end_date}'
+              AND sending_time < DATE '{end_date}' + 1
             GROUP BY cms_code_enc, DATE_TRUNC('month', sending_time);
-            """
+            """  # noqa: S608
         )
 
         logger.info("[WINDOW] Indexing stage: _window_source")
         conn.exec_driver_sql(
-            f"CREATE INDEX IF NOT EXISTS idx_window_source_code_month ON {WINDOW_SOURCE_TABLE}(cms_code_enc, report_month);"
+            "CREATE INDEX IF NOT EXISTS idx_window_source_code_month "
+            f"ON {WINDOW_SOURCE_TABLE}(cms_code_enc, report_month);"
         )
 
         logger.info("[WINDOW] Building stage: _window_complaints")
@@ -98,21 +112,22 @@ def prepare_stage_tables(engine: Engine, start_date: str, end_date: str) -> None
                 complaint_code,
                 create_complaint_date
             FROM public.cms_complaint
-            WHERE create_complaint_date >= DATE '{start_date}' AND create_complaint_date <= DATE '{end_date}';
-            """
+            WHERE create_complaint_date >= DATE '{start_date}'
+              AND create_complaint_date < DATE '{end_date}' + 1;
+            """  # noqa: S608
         )
         logger.info("[WINDOW] Indexing stage: _window_complaints")
         conn.exec_driver_sql(
-            f"CREATE INDEX IF NOT EXISTS idx_window_complaints_code_date ON {WINDOW_COMPLAINTS_TABLE}(cms_code_enc, create_complaint_date);"
+            "CREATE INDEX IF NOT EXISTS idx_window_complaints_code_date "
+            f"ON {WINDOW_COMPLAINTS_TABLE}(cms_code_enc, create_complaint_date);"
         )
 
         logger.info("[WINDOW] Building stage: _window_bccp")
-        conn.exec_driver_sql(
-            f"CREATE TABLE {WINDOW_BCCP_TABLE} AS SELECT * FROM {bccp_src};"
-        )
+        conn.exec_driver_sql(f"CREATE TABLE {WINDOW_BCCP_TABLE} AS SELECT * FROM {bccp_src};")  # noqa: S608
         logger.info("[WINDOW] Indexing stage: _window_bccp")
         conn.exec_driver_sql(
-            f"CREATE INDEX IF NOT EXISTS idx_window_bccp_code_time ON {WINDOW_BCCP_TABLE}(cms_code_enc, sending_time);"
+            "CREATE INDEX IF NOT EXISTS idx_window_bccp_code_time "
+            f"ON {WINDOW_BCCP_TABLE}(cms_code_enc, sending_time);"
         )
 
         logger.info("[WINDOW] Running ANALYZE on stage tables")

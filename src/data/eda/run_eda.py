@@ -78,39 +78,37 @@ def run_eda(
 
     # Build report
     report: EdaReport = build_eda_report(
-        df, config, target_col=target_col, dfs_by_month=dfs_by_month,
+        df,
+        config,
+        target_col=target_col,
+        dfs_by_month=dfs_by_month,
     )
 
     # Persist to database
-    try:
-        n_rows = persist_eda_report(
-            engine, report, run_id,
-            schema=config.schema, window_end=window_end,
-        )
-        logger.info("Persisted %d rows to %s schema", n_rows, config.schema)
-    except Exception:
-        logger.exception("Failed to persist EDA report — continuing")
+    n_rows = persist_eda_report(
+        engine,
+        report,
+        run_id,
+        schema=config.schema,
+        window_end=window_end,
+    )
+    logger.info("Persisted %d rows to %s schema", n_rows, config.schema)
 
     # Baseline management
     baseline_comparison = None
     if config.is_baseline_run:
-        try:
-            save_baseline(engine, report, run_id, schema=config.schema)
-            logger.info("Saved baseline snapshot")
-        except Exception:
-            logger.exception("Failed to save baseline — continuing")
+        save_baseline(engine, report, run_id, schema=config.schema)
+        logger.info("Saved baseline snapshot")
     else:
-        try:
-            baseline = load_baseline(engine, schema=config.schema)
-            if baseline:
-                cmp = compare_to_baseline(report, baseline)
-                if not cmp.empty:
-                    baseline_comparison = cmp.to_dict(orient="records")
-                    logger.info(
-                        "Compared to baseline: %d stat deltas", len(cmp),
-                    )
-        except Exception:
-            logger.exception("Failed to compare baseline — continuing")
+        baseline = load_baseline(engine, schema=config.schema)
+        if baseline:
+            cmp = compare_to_baseline(report, baseline)
+            if not cmp.empty:
+                baseline_comparison = cmp.to_dict(orient="records")
+                logger.info(
+                    "Compared to baseline: %d stat deltas",
+                    len(cmp),
+                )
 
     summary = report_to_summary_dict(report)
     summary["run_id"] = run_id
@@ -120,20 +118,17 @@ def run_eda(
 
     # Visualization
     if config.visualize:
-        try:
-            from data.eda.visualize.charts import render_all_charts
-            from data.eda.visualize.html_report import build_html_report
+        from data.eda.visualize.charts import render_all_charts
+        from data.eda.visualize.html_report import build_html_report
 
-            logger.info("Generating visualization report...")
-            charts = render_all_charts(report)
-            ts_str = datetime.now(tz=timezone.utc).strftime("%Y%m%d_%H%M%S")
-            report_filename = f"eda_report_{ts_str}.html"
-            report_path = config.report_dir / report_filename
-            build_html_report(charts, report.run_metadata, report_path)
-            summary["report_path"] = str(report_path)
-            logger.info("Visualization report: %s", report_path)
-        except Exception:
-            logger.exception("Failed to generate visualization — continuing")
+        logger.info("Generating visualization report...")
+        charts = render_all_charts(report)
+        ts_str = datetime.now(tz=timezone.utc).strftime("%Y%m%d_%H%M%S")
+        report_filename = f"eda_report_{ts_str}.html"
+        report_path = config.report_dir / report_filename
+        build_html_report(charts, report.run_metadata, report_path)
+        summary["report_path"] = str(report_path)
+        logger.info("Visualization report: %s", report_path)
 
     logger.info("EDA run %s — completed", run_id)
     return summary
@@ -150,35 +145,14 @@ def _load_feature_data(
     config: EdaConfig,
     window_end: int | None,
 ) -> pd.DataFrame:
-    """Load feature data from the latest window table.
-
-    Falls back to ``data_static.cus_lifetime`` when no window table
-    is found.
-    """
-    from sqlalchemy import text
-
-    # Try window table first
-    if window_end:
-        table = f"data_window.cus_feature_{config.temporal_window_months}m"
-        try:
-            q = text(f"SELECT * FROM {table} LIMIT 1")
-            with engine.connect() as conn:
-                conn.execute(q)
-            logger.info("Loading from %s", table)
-            with engine.connect() as conn:
-                df = pd.read_sql(f"SELECT * FROM {table}", conn)
-            return df
-        except Exception:
-            logger.warning("Table %s not found — trying lifetime", table)
-
-    # Fallback to lifetime table
-    logger.info("Loading from data_static.cus_lifetime")
-    with engine.connect() as conn:
-        df = pd.read_sql("SELECT * FROM data_static.cus_lifetime", conn)
-    return df
-
-
-# ── CLI entry point ─────────────────────────────────────
+    """Select lifetime data or a specific dated window explicitly."""
+    if window_end is None:
+        return pd.read_sql("SELECT * FROM data_static.cus_lifetime", engine)
+    end = pd.to_datetime(str(window_end), format="%y%m")
+    size = config.temporal_window_months
+    start = end - pd.DateOffset(months=size - 1)
+    table = f"data_window.cus_feature_{size}m_{start:%y%m}_{end:%y%m}"
+    return pd.read_sql(f"SELECT * FROM {table}", engine)  # noqa: S608
 
 
 def main() -> int:
@@ -189,77 +163,78 @@ def main() -> int:
     int
         Exit code: 0 on success, 1 on failure.
     """
-    try:
-        from dotenv import load_dotenv
 
-        load_dotenv()
+    from core.database import get_engine
+    from settings.database import PostgresConfig
 
-        from core.database import get_engine
-        from settings.database import PostgresConfig
+    logger.info("=" * 70)
+    logger.info("EDA Module — Starting")
+    logger.info("=" * 70)
 
-        logger.info("=" * 70)
-        logger.info("EDA Module — Starting")
-        logger.info("=" * 70)
+    # Database
+    db_cfg = PostgresConfig.from_env()
+    engine = get_engine(db_cfg)
 
-        # Database
-        db_cfg = PostgresConfig.from_env()
-        engine = get_engine(db_cfg)
+    # EDA-specific env vars
+    window_end_str = os.environ.get("EDA_WINDOW_END")
+    window_end = int(window_end_str) if window_end_str else None
 
-        # EDA-specific env vars
-        window_end_str = os.environ.get("EDA_WINDOW_END")
-        window_end = int(window_end_str) if window_end_str else None
+    is_baseline = os.environ.get(
+        "EDA_IS_BASELINE",
+        "false",
+    ).lower() in ("true", "1", "yes")
 
-        is_baseline = os.environ.get(
-            "EDA_IS_BASELINE", "false",
-        ).lower() in ("true", "1", "yes")
+    target_col = os.environ.get("EDA_TARGET_COL") or None
 
-        target_col = os.environ.get("EDA_TARGET_COL") or None
+    is_temporal = os.environ.get(
+        "EDA_TEMPORAL",
+        "false",
+    ).lower() in ("true", "1", "yes")
 
-        is_temporal = os.environ.get(
-            "EDA_TEMPORAL", "false",
-        ).lower() in ("true", "1", "yes")
+    temporal_months = int(
+        os.environ.get("EDA_TEMPORAL_MONTHS", "6"),
+    )
 
-        temporal_months = int(
-            os.environ.get("EDA_TEMPORAL_MONTHS", "6"),
-        )
-
-        config = EdaConfig(
-            is_baseline_run=is_baseline,
-            temporal_window_months=temporal_months,
-            visualize=os.environ.get(
-                "EDA_VISUALIZE", "false",
-            ).lower() in ("true", "1", "yes"),
-            report_dir=Path(os.environ.get(
-                "EDA_REPORT_DIR", "reports/eda",
-            )),
-        )
-
-        # Temporal data loading (optional)
-        dfs_by_month = None
-        if is_temporal:
-            dfs_by_month = _load_temporal_data(
-                engine, temporal_months, config,
+    config = EdaConfig(
+        is_baseline_run=is_baseline,
+        temporal_window_months=temporal_months,
+        visualize=os.environ.get(
+            "EDA_VISUALIZE",
+            "false",
+        ).lower()
+        in ("true", "1", "yes"),
+        report_dir=Path(
+            os.environ.get(
+                "EDA_REPORT_DIR",
+                "reports/eda",
             )
+        ),
+    )
 
-        summary = run_eda(
-            engine, config,
-            target_col=target_col,
-            dfs_by_month=dfs_by_month,
-            window_end=window_end,
+    # Temporal data loading (optional)
+    dfs_by_month = None
+    if is_temporal:
+        dfs_by_month = _load_temporal_data(
+            engine,
+            temporal_months,
+            config,
         )
 
-        # Log summary as JSON for Airflow parsing
-        safe_summary = {
-            k: v for k, v in summary.items()
-            if isinstance(v, (str, int, float, bool, type(None)))
-        }
-        logger.info("Summary: %s", json.dumps(safe_summary, default=str))
-        logger.info("EDA completed successfully")
-        return 0
+    summary = run_eda(
+        engine,
+        config,
+        target_col=target_col,
+        dfs_by_month=dfs_by_month,
+        window_end=window_end,
+    )
 
-    except Exception as exc:
-        logger.exception("EDA crashed: %s", exc)
-        return 1
+    # Log summary as JSON for Airflow parsing
+    safe_summary = {
+        k: v for k, v in summary.items() if isinstance(v, (str, int, float, bool, type(None)))
+    }
+    logger.info("Summary: %s", json.dumps(safe_summary, default=str))
+    logger.info("EDA completed successfully")
+    return 0
 
 
 def _load_temporal_data(
@@ -278,29 +253,35 @@ def _load_temporal_data(
         SELECT table_name
         FROM information_schema.tables
         WHERE table_schema = 'data_window'
-          AND table_name LIKE 'cus_feature_%'
+          AND table_name ~ :pattern
         ORDER BY table_name DESC
     """)
     with engine.connect() as conn:
-        tables = [r[0] for r in conn.execute(q).fetchall()]
+        tables = [
+            r[0]
+            for r in conn.execute(
+                q,
+                {
+                    "pattern": (
+                        f"^cus_feature_{config.temporal_window_months}m_"
+                        r"[0-9]{4}_[0-9]{4}$"
+                    )
+                },
+            ).fetchall()
+        ]
 
-    if not tables:
-        logger.warning("No window tables found for temporal analysis")
-        return {}
-
+    if len(tables) < n_months:
+        raise ValueError("Incomplete temporal snapshots")
     tables = tables[:n_months]
     dfs_by_month: dict[int, pd.DataFrame] = {}
 
     for tbl in tables:
         # Extract YYMM from table name suffix
         parts = tbl.split("_")
-        try:
-            yymm = int(parts[-1])
-        except (ValueError, IndexError):
-            continue
+        yymm = int(parts[-1])
         logger.info("Loading temporal snapshot: data_window.%s", tbl)
         with engine.connect() as conn:
-            df = pd.read_sql(f"SELECT * FROM data_window.{tbl}", conn)
+            df = pd.read_sql(f"SELECT * FROM data_window.{tbl}", conn)  # noqa: S608
         dfs_by_month[yymm] = df
 
     logger.info("Loaded %d monthly snapshots", len(dfs_by_month))

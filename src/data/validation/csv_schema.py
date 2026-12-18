@@ -1,71 +1,96 @@
-# config/csv_schema.py
+"""Ordered input columns for the four CSV feeds."""
 
-# ============================================================
-# SCHEMA DEFINITIONS FOR 4 TABLES (Dynamic Header Support)
-# ============================================================
-# Note: Headers are now read directly from CSV files (first row)
-# These configs only define TEXT_COLS, DATETIME_COLS and MODE for each table
+BATCH_ROWS = 50_000
+COMPLAINT_CODES = [114, 115, 116, 134, 194, 554, 595, 314, 594, 274, 614, 654, 234, 174]
 
-# === TABLE CONFIGURATION ===
-TABLE_CONFIG: dict[str, dict] = {
-    "bccp_orderitem": {
-        "text_cols": {"crm_code", "cms_code_enc", "item_code", "service_code", "country_code", "region"},
-        "mode": "snapshot",  # truncate on every load
-        "datetime_cols": {"sending_time", "ending_time", "casreport_update_date"},
-    },
-    "cms_complaint": {
-        "text_cols": {"cms_code", "crm_code", "item_code", "complaint_content"},
-        "mode": "snapshot",  # truncate on every load
-        "datetime_cols": {
-            "create_complaint_date",
-            "exp_complaint_date",
-            "close_complaint_date",
-            "complaint_update_date",
-        },
-    },
-    "cas_customer": {
-        "text_cols": {"cms_code_enc"},
-        "mode": "snapshot",  # truncate on every load
-        "datetime_cols": {"customer_update_date"},
-    },
-    "cas_info": {
-        "text_cols": {"cms_code_enc", "crm_code"},
-        "mode": "snapshot",  # truncate on every load
-        "datetime_cols": {"contract_service", "contract_sig_first"},
-    },
+EXPECTED_HEADERS = {
+    "bccp_orderitem": [
+        "crm_code_enc",
+        "cms_code_enc",
+        "item_code_enc",
+        "service_code",
+        "weight_kg",
+        "length_size",
+        "width_size",
+        "height_size",
+        "total_fee",
+        "is_domestic",
+        "country_code",
+        "send_province_code",
+        "send_district_code",
+        "send_commune_code",
+        "rec_province_code",
+        "rec_district_code",
+        "rec_commune_code",
+        "region",
+        "sending_time",
+        "ending_time",
+        "rec_success",
+        "refunded",
+        "no_accepted",
+        "lost_order",
+        "delay_day",
+        "done",
+        "total_complaint",
+        *[f"complaint{c}" for c in COMPLAINT_CODES],
+        "order_score",
+        "bccp_update_date",
+    ],  # CSV có item_code_enc, transform map sang item_code
+    "cas_customer": [
+        "cms_code_enc",
+        "report_month",
+        "item_count",
+        "weight_kg",
+        "total_fee",
+        "intra_province",
+        "international",
+        "ser_c",
+        "ser_e",
+        "ser_m",
+        "ser_p",
+        "ser_r",
+        "ser_u",
+        "ser_l",
+        "ser_q",
+        "delay_day",
+        "delay_count",
+        "nodone",
+        "refunded",
+        "noaccepted",
+        "lost_order",
+        "lastday",
+        "noservice",
+        "dev_item",
+        "order_score",
+        "satisfaction_score",
+        "total_complaint",
+        *[f"complaint{c}" for c in COMPLAINT_CODES],
+        "updated_at",
+    ],  # 37 columns (CSV thật không có etl_date)
+    "cms_complaint": [
+        "cms_code_enc",
+        "item_code",
+        "create_complaint_date",
+        "exp_complaint_date",
+        "close_complaint_date",
+        "delay_complaint",
+        "complaint_code",
+        "complaint_content",
+        "complaint_content_bit",
+        "complaint_update_date",
+        "etl_date",
+    ],  # CSV có cms_code, map theo position sang cms_code_enc (canonical)
+    "cas_info": [
+        "cms_code_enc",
+        "crm_code_enc",
+        "cus_province",
+        "contract_service",
+        "tenure",
+        "custype",
+        "customer_update_date",
+        "contract_classify",
+        "contract_sig_first",
+        "contract_mgr_org",
+        "cus_poscode",
+    ],
 }
-
-# === CSV OPTIONS ===
-# CSV source CÓ HEADER (từ đầu data warehouse)
-SOURCE_HAS_HEADER: bool = True
-
-# Guard CSV injection (sanitize mode: prepend ' to dangerous cells)
-CSV_INJECTION_GUARD: str = "sanitize"
-
-# chunk size đọc CSV
-BATCH_ROWS: int = 50_000
-
-
-def get_table_config(table_base: str) -> dict:
-    """
-    Lấy config cho table_base.
-    table_base: "bccp_orderitem", "cms_complaint", "cas_customer", "cas_info"
-    """
-    if table_base not in TABLE_CONFIG:
-        raise ValueError(f"Unknown table: {table_base}")
-    return TABLE_CONFIG[table_base]
-
-
-def get_text_cols(table_base: str) -> set[str]:
-    """Lấy text columns cần sanitize cho bảng."""
-    return get_table_config(table_base).get("text_cols", set())
-
-
-def get_datetime_cols(table_base: str) -> set[str]:
-    """Lấy datetime columns cần normalize cho bảng."""
-    return get_table_config(table_base).get("datetime_cols", set())
-
-
-def get_mode(table_base: str) -> str:
-    """Lấy mode (monthly/snapshot) cho bảng."""
-    return get_table_config(table_base).get("mode", "monthly")

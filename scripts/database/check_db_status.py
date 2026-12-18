@@ -1,59 +1,26 @@
-from dotenv import load_dotenv
+"""Inspect available source partitions without exposing customer data."""
+
 from sqlalchemy import text
 
 from core.database import get_engine
 from settings.database import PostgresConfig
 
-load_dotenv()
 
-cfg = PostgresConfig.from_env()
-engine = get_engine(cfg)
+def check_db_status() -> None:
+    """List source and feature tables visible to this role."""
+    engine = get_engine(PostgresConfig.from_env())
+    query = text("""
+        SELECT table_schema,table_name FROM information_schema.tables
+        WHERE (table_schema='label' AND table_name ~ '^label_[0-9]{4}$')
+           OR (table_schema='data_window' AND table_name LIKE 'cus_feature_%')
+           OR (table_schema='public' AND table_name IN ('cas_customer','cas_info','cms_complaint'))
+           OR (table_schema='ingest' AND table_name='ingest_log')
+        ORDER BY 1,2
+    """)
+    with engine.connect() as conn:
+        for schema, table in conn.execute(query):
+            print(f"{schema}.{table}")
 
-key_tables = [
-    "public.cas_customer",
-    "data_static.cus_lifetime",
-    "cskh.confirmed_churners",
-    "cskh.prototype_cache",
-]
 
-print("=== Key Tables Check ===")
-with engine.connect() as conn:
-    for tbl in key_tables:
-        try:
-            # Use LIMIT 1 instead of COUNT(*) for speed
-            # Standard pattern: nosec S608 as tbl is from a hardcoded trusted list
-            r = conn.execute(text(f"SELECT 1 FROM {tbl} LIMIT 1"))  # noqa: S608
-            has_data = r.fetchone() is not None
-            status = "HAS DATA" if has_data else "EMPTY"
-            print(f"  [{status}] {tbl}")
-        except Exception as e:
-            err = str(e).split("\n")[0][:80]
-            print(f"  [MISSING] {tbl}: {err}")
-
-    # Check data_window tables
-    print("\n=== Feature Window Tables (data_window) ===")
-    r = conn.execute(
-        text(
-            "SELECT table_name FROM information_schema.tables "
-            "WHERE table_schema = 'data_window' AND table_name LIKE 'cus_feature_%' "
-            "ORDER BY table_name"
-        )
-    )
-    tables = [row[0] for row in r]
-    if tables:
-        for t in tables:
-            print(f"  data_window.{t}")
-        print(f"  Total: {len(tables)} feature tables")
-    else:
-        print("  (no feature tables yet - need to run feature generation)")
-
-    print("\n=== Schemas ===")
-    r = conn.execute(
-        text(
-            "SELECT schema_name FROM information_schema.schemata "
-            "WHERE schema_name NOT IN ('pg_catalog','information_schema','pg_toast') "
-            "ORDER BY schema_name"
-        )
-    )
-    for row in r:
-        print(f"  {row[0]}")
+if __name__ == "__main__":
+    check_db_status()

@@ -24,9 +24,16 @@ logger = logging.getLogger(__name__)
 
 # ── Style defaults ───────────────────────────────────────────
 PALETTE = [
-    "#4C72B0", "#DD8452", "#55A868", "#C44E52",
-    "#8172B3", "#937860", "#DA8BC3", "#8C8C8C",
-    "#CCB974", "#64B5CD",
+    "#4C72B0",
+    "#DD8452",
+    "#55A868",
+    "#C44E52",
+    "#8172B3",
+    "#937860",
+    "#DA8BC3",
+    "#8C8C8C",
+    "#CCB974",
+    "#64B5CD",
 ]
 FIG_DPI = 100
 TITLE_SIZE = 13
@@ -99,7 +106,9 @@ def _chart_distributions(stats: pd.DataFrame) -> str:
 
     fig, ax = plt.subplots(figsize=(10, 6))
     y_pos = range(len(top))
-    ax.barh(y_pos, top["mean"], xerr=top.get("std", 0), color=PALETTE[0], alpha=0.85, edgecolor="white")
+    ax.barh(
+        y_pos, top["mean"], xerr=top.get("std", 0), color=PALETTE[0], alpha=0.85, edgecolor="white"
+    )
     ax.set_yticks(y_pos)
     ax.set_yticklabels(top.index, fontsize=LABEL_SIZE)
     ax.set_xlabel("Mean Value", fontsize=LABEL_SIZE)
@@ -115,8 +124,16 @@ def _chart_missing(missing: pd.DataFrame) -> str:
     has_missing = missing[missing["missing_pct"] > 0].sort_values("missing_pct", ascending=True)
     if has_missing.empty:
         fig, ax = plt.subplots(figsize=(8, 3))
-        ax.text(0.5, 0.5, "No Missing Values Detected", ha="center", va="center",
-                fontsize=14, color="#55A868", transform=ax.transAxes)
+        ax.text(
+            0.5,
+            0.5,
+            "No Missing Values Detected",
+            ha="center",
+            va="center",
+            fontsize=14,
+            color="#55A868",
+            transform=ax.transAxes,
+        )
         ax.set_axis_off()
         fig.tight_layout()
         return _fig_to_base64(fig)
@@ -128,7 +145,9 @@ def _chart_missing(missing: pd.DataFrame) -> str:
     ax.set_yticks(range(len(top)))
     ax.set_yticklabels(top.index, fontsize=LABEL_SIZE)
     ax.set_xlabel("Missing %", fontsize=LABEL_SIZE)
-    ax.set_title("Missing Values (Features with Missing Data)", fontsize=TITLE_SIZE, fontweight="bold")
+    ax.set_title(
+        "Missing Values (Features with Missing Data)", fontsize=TITLE_SIZE, fontweight="bold"
+    )
     ax.axvline(x=10, color=PALETTE[3], linestyle="--", alpha=0.5, label="10% threshold")
     ax.legend(fontsize=9)
     ax.grid(axis="x", alpha=0.3)
@@ -142,8 +161,16 @@ def _chart_outliers(outliers: pd.DataFrame) -> str:
     has_outliers = outliers[outliers[col] > 0].sort_values(col, ascending=True)
     if has_outliers.empty:
         fig, ax = plt.subplots(figsize=(8, 3))
-        ax.text(0.5, 0.5, "No Significant Outliers Detected", ha="center", va="center",
-                fontsize=14, color="#55A868", transform=ax.transAxes)
+        ax.text(
+            0.5,
+            0.5,
+            "No Significant Outliers Detected",
+            ha="center",
+            va="center",
+            fontsize=14,
+            color="#55A868",
+            transform=ax.transAxes,
+        )
         ax.set_axis_off()
         fig.tight_layout()
         return _fig_to_base64(fig)
@@ -214,8 +241,14 @@ def _chart_class_balance(dist: dict) -> str:
     labels = ["Active", "Churned"]
     sizes = [1 - churn_rate, churn_rate]
     colors_pie = [PALETTE[2], PALETTE[3]]
-    axes[0].pie(sizes, labels=labels, colors=colors_pie, autopct="%1.1f%%",
-                startangle=90, textprops={"fontsize": 12})
+    axes[0].pie(
+        sizes,
+        labels=labels,
+        colors=colors_pie,
+        autopct="%1.1f%%",
+        startangle=90,
+        textprops={"fontsize": 12},
+    )
     axes[0].set_title("Class Distribution", fontsize=TITLE_SIZE, fontweight="bold")
 
     # Bar chart with counts
@@ -227,7 +260,7 @@ def _chart_class_balance(dist: dict) -> str:
         total = dist.get("total", 1000)
         vals = [int(total * (1 - churn_rate)), int(total * churn_rate)]
 
-    bar_colors = [PALETTE[2], PALETTE[3]][:len(classes)]
+    bar_colors = [PALETTE[2], PALETTE[3]][: len(classes)]
     axes[1].bar(classes, vals, color=bar_colors, alpha=0.85, edgecolor="white")
     axes[1].set_ylabel("Count", fontsize=LABEL_SIZE)
     axes[1].set_title("Class Counts", fontsize=TITLE_SIZE, fontweight="bold")
@@ -300,8 +333,14 @@ def _chart_monthly_drift(drift: pd.DataFrame) -> str:
     fig, ax = plt.subplots(figsize=(12, 6))
     for i, feat in enumerate(features):
         feat_data = drift[drift[feat_col] == feat].sort_values(month_col)
-        ax.plot(feat_data[month_col].astype(str), feat_data[psi_col],
-                marker="o", label=feat, color=PALETTE[i % len(PALETTE)], linewidth=2)
+        ax.plot(
+            feat_data[month_col].astype(str),
+            feat_data[psi_col],
+            marker="o",
+            label=feat,
+            color=PALETTE[i % len(PALETTE)],
+            linewidth=2,
+        )
 
     ax.axhline(y=0.1, color=PALETTE[3], linestyle="--", alpha=0.6, label="Alert threshold (0.1)")
     ax.set_xlabel("Month", fontsize=LABEL_SIZE)

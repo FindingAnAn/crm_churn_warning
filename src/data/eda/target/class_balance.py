@@ -1,6 +1,4 @@
-"""Class distribution analysis for binary targets.
-
-"""
+"""Class distribution analysis for binary targets."""
 
 from __future__ import annotations
 

@@ -25,17 +25,17 @@ def generate_window_table_names(
             if start_month < default_start:
                 continue
 
-            start_ym = start_month.strftime('%y%m')
-            end_ym = end_month.strftime('%y%m')
+            start_ym = start_month.strftime("%y%m")
+            end_ym = end_month.strftime("%y%m")
             size_specs.append(
                 {
-                    'table_name': f"data_window.cus_feature_{window_size}m_{start_ym}_{end_ym}",
-                    'short_name': f"cus_feature_{window_size}m_{start_ym}_{end_ym}",
-                    'start_date': start_month.strftime('%Y-%m-01'),
-                    'end_date': (end_month + pd.offsets.MonthEnd(0)).strftime('%Y-%m-%d'),
-                    'start_ym': start_ym,
-                    'end_ym': end_ym,
-                    'window_size': window_size,
+                    "table_name": f"data_window.cus_feature_{window_size}m_{start_ym}_{end_ym}",
+                    "short_name": f"cus_feature_{window_size}m_{start_ym}_{end_ym}",
+                    "start_date": start_month.strftime("%Y-%m-01"),
+                    "end_date": (end_month + pd.offsets.MonthEnd(0)).strftime("%Y-%m-%d"),
+                    "start_ym": start_ym,
+                    "end_ym": end_ym,
+                    "window_size": window_size,
                 }
             )
         specs_by_size[window_size] = size_specs

@@ -1,6 +1,4 @@
-"""EDA configuration — single config per subsystem.
-
-"""
+"""EDA configuration — single config per subsystem."""
 
 from __future__ import annotations
 
@@ -8,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
-from data.preprocessing.training_dataset.pipeline_config import NUMERIC_FEATURES
+from settings.churn import NUMERIC_FEATURES
 
 
 def _default_features() -> list[str]:
@@ -93,13 +91,10 @@ class EdaConfig:
         if not self.feature_cols:
             raise ValueError("feature_cols must not be empty")
         if self.outlier_iqr_factor <= 0:
-            raise ValueError(
-                f"outlier_iqr_factor must be > 0, got {self.outlier_iqr_factor}"
-            )
+            raise ValueError(f"outlier_iqr_factor must be > 0, got {self.outlier_iqr_factor}")
         if self.outlier_zscore_threshold <= 0:
             raise ValueError(
-                f"outlier_zscore_threshold must be > 0, "
-                f"got {self.outlier_zscore_threshold}"
+                f"outlier_zscore_threshold must be > 0, got {self.outlier_zscore_threshold}"
             )
         if self.correlation_method not in ("pearson", "spearman"):
             raise ValueError(
@@ -108,19 +103,15 @@ class EdaConfig:
             )
         if not (0 < self.correlation_threshold <= 1):
             raise ValueError(
-                f"correlation_threshold must be in (0, 1], "
-                f"got {self.correlation_threshold}"
+                f"correlation_threshold must be in (0, 1], got {self.correlation_threshold}"
             )
         if self.n_bins < 2:
             raise ValueError(f"n_bins must be >= 2, got {self.n_bins}")
         if not (0 < self.woe_min_pct < 1):
-            raise ValueError(
-                f"woe_min_pct must be in (0, 1), got {self.woe_min_pct}"
-            )
+            raise ValueError(f"woe_min_pct must be in (0, 1), got {self.woe_min_pct}")
         if self.temporal_window_months < 1:
             raise ValueError(
-                f"temporal_window_months must be >= 1, "
-                f"got {self.temporal_window_months}"
+                f"temporal_window_months must be >= 1, got {self.temporal_window_months}"
             )
 
     # ── Logging-safe representation ──────────────────────

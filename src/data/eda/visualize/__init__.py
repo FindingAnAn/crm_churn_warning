@@ -1,6 +1,4 @@
-"""EDA visualization package.
-
-"""
+"""EDA visualization package."""
 
 from data.eda.visualize.charts import render_all_charts
 from data.eda.visualize.html_report import build_html_report

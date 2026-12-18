@@ -1,54 +1,26 @@
-from __future__ import annotations
+"""Refresh lifetime aggregates for the planned source range."""
 
-import pandas as pd
-from sqlalchemy import text
+from datetime import date
+
+from sqlalchemy.engine import Engine
 
 from features.engineering.aggregation.template_engine import render_template
-from features.engineering.config.app_config import get_config
-from features.engineering.database_utils import build_bccp_src, create_bccp_indexes, execute_sql
-from features.engineering.logging_config import get_logger
-
-logger = get_logger('static_runner')
+from features.engineering.database_utils import build_bccp_src, create_bccp_indexes
 
 
-def _resolve_static_date_range():
-    cfg = get_config()
-    start_date = cfg.features.static_data_start_date
-    end_date = pd.Timestamp.today().strftime('%Y-%m-%d')
-    return start_date, end_date
-
-
-def _count_static_rows(engine) -> int:
-    with engine.begin() as conn:
-        result = conn.execute(text("SELECT COUNT(*) FROM data_static.cus_lifetime;"))
-        return int(result.scalar() or 0)
-
-
-def run_static_aggregate(engine):
-    logger.info("Starting static feature aggregation...")
-
-    start_date, end_date = _resolve_static_date_range()
-    logger.info(f"  Static data range: {start_date} to {end_date}")
-
-    logger.info("  Creating indexes on bccp_orderitem tables...")
+def run_static_aggregate(engine: Engine, start_date: str, end_date: str) -> None:
+    """Replace the lifetime snapshot only after all partitions have been validated."""
+    date.fromisoformat(start_date)
+    date.fromisoformat(end_date)
+    source = build_bccp_src(engine, start_date, end_date)
     create_bccp_indexes(engine, analyze_sources=True, use_concurrently=True)
-    logger.info("  [OK] Indexes created")
-
-    bccp_src = build_bccp_src(engine, start_date, end_date)
     sql = render_template(
-        'lifetime_aggregate',
-        BCCP_SRC=bccp_src,
-        START_DATE=start_date,
-        END_DATE=end_date,
+        "lifetime_aggregate", BCCP_SRC=source, START_DATE=start_date, END_DATE=end_date
     )
-
-    logger.info("  Executing lifetime_aggregate SQL...")
-    execute_sql(engine, sql)
-
-    try:
-        count = _count_static_rows(engine)
-        logger.info(f"  [OK] Inserted {count:,} customer records into cus_lifetime")
-    except Exception as exc:
-        logger.warning(f"  Could not verify insertion count: {exc}")
-
-    logger.info("Static feature aggregation complete")
+    with engine.begin() as conn:
+        conn.exec_driver_sql("TRUNCATE TABLE data_static.cus_lifetime")
+        conn.exec_driver_sql(sql)
+        if not conn.exec_driver_sql(
+            "SELECT EXISTS(SELECT 1 FROM data_static.cus_lifetime)"
+        ).scalar_one():
+            raise ValueError("Empty static feature table")

@@ -1,6 +1,4 @@
-"""File system path configuration.
-
-"""
+"""File system path configuration."""
 
 from __future__ import annotations
 
@@ -54,49 +52,6 @@ class FSConfig:
             "saved_dir": str(self.saved_dir),
             "fail_dir": str(self.fail_dir),
         }
-
-
-@dataclass(frozen=True)
-class ModelPathsConfig:
-    """File system paths for the modeling pipeline.
-
-    Attributes:
-        model_dir: Root directory for model bundles and artifacts.
-        logs_dir: Directory for pipeline logs.
-    """
-
-    model_dir: Path
-    logs_dir: Path
-
-    @classmethod
-    def from_env(cls) -> ModelPathsConfig:
-        """Load paths from environment variables."""
-        return cls(
-            model_dir=Path(os.getenv("CHURN_MODEL_DIR", "./model_bundles")),
-            logs_dir=Path(os.getenv("LOGS_DIR", "./logs")),
-        )
-
-    def validate(self) -> None:
-        """Validate path values are non-empty."""
-        if not str(self.model_dir).strip():
-            raise ValueError("ModelPathsConfig.model_dir must not be empty.")
-
-    def to_safe_dict(self) -> dict[str, str]:
-        """Return config as a dict safe for logging."""
-        return {
-            "model_dir": str(self.model_dir),
-            "logs_dir": str(self.logs_dir),
-        }
-
-
-def ensure_directories(*paths: Path) -> None:
-    """Bootstrap helper: create directories if they don't exist.
-
-    This is intentionally separated from config validation
-    per convention 02-Config §10.2.
-    """
-    for path in paths:
-        path.mkdir(parents=True, exist_ok=True)
 
 
 def _get_required_path(env_name: str) -> Path:

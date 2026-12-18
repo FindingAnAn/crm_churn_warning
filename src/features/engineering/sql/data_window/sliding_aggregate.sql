@@ -191,7 +191,7 @@ complaint_stats AS (
             complaint_code,
             COUNT(*) AS cnt
         FROM {COMPLAINT_SOURCE_TABLE}
-        WHERE create_complaint_date >= DATE '{START_DATE}' AND create_complaint_date <= DATE '{END_DATE}'
+        WHERE create_complaint_date >= DATE '{START_DATE}' AND create_complaint_date < DATE '{END_DATE}' + 1
         GROUP BY cms_code_enc, complaint_code
     ) complaint_counts
     GROUP BY cms_code_enc
@@ -204,7 +204,7 @@ bccp_stats AS (
         (DATE '{END_DATE}'::date - DATE '{START_DATE}'::date + 1)::int AS window_days,
         (DATE '{END_DATE}'::date - MAX(DATE(sending_time)))::int AS recency_days
     FROM {BCCP_SOURCE_TABLE}
-    WHERE sending_time >= DATE '{START_DATE}' AND sending_time <= DATE '{END_DATE}'
+    WHERE sending_time >= DATE '{START_DATE}' AND sending_time < DATE '{END_DATE}' + 1
     GROUP BY cms_code_enc
 ),
 

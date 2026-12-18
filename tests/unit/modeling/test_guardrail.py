@@ -1,8 +1,8 @@
-"""Tests for guardrail checks — quality gates and accept/reject logic.
-
-"""
+"""Tests for guardrail checks — quality gates and accept/reject logic."""
 
 from __future__ import annotations
+
+import pytest
 
 from modeling.evaluation.guardrail import check_accept_reject, check_guardrail
 
@@ -41,11 +41,9 @@ class TestCheckGuardrail:
         passed, _ = check_guardrail(metrics, min_f2=0.10, min_roc_auc=0.05)
         assert passed is True
 
-    def test_missing_keys_treated_as_zero(self):
-        """Missing f2/roc_auc should default to 0.0."""
-        metrics = {}
-        passed, msg = check_guardrail(metrics, min_f2=0.10, min_roc_auc=0.05)
-        assert passed is False
+    def test_missing_keys_raise(self):
+        with pytest.raises(KeyError):
+            check_guardrail({})
 
     def test_custom_thresholds(self):
         metrics = {"f2": 0.30, "roc_auc": 0.20}

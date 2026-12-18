@@ -1,6 +1,4 @@
-"""Missing-value analysis for numeric features.
-
-"""
+"""Missing-value analysis for numeric features."""
 
 from __future__ import annotations
 
@@ -38,13 +36,15 @@ def compute_missing_stats(
         s_num = pd.to_numeric(s, errors="coerce")
         n_missing = int(s_num.isna().sum())
         has_inf = bool(np.isinf(s_num).any()) if s_num.dtype.kind == "f" else False
-        rows.append({
-            "feature_name": col,
-            "total_count": total,
-            "missing_count": n_missing,
-            "missing_pct": round(n_missing / total, 6) if total > 0 else 0.0,
-            "has_inf": has_inf,
-        })
+        rows.append(
+            {
+                "feature_name": col,
+                "total_count": total,
+                "missing_count": n_missing,
+                "missing_pct": round(n_missing / total, 6) if total > 0 else 0.0,
+                "has_inf": has_inf,
+            }
+        )
 
     result = pd.DataFrame(rows)
     if "has_inf" in result.columns:
@@ -97,9 +97,7 @@ def compute_missing_pattern(
         missing_cols = tuple(c for c in cols if row[c])
         if not missing_cols:
             continue
-        key = hashlib.md5(
-            ",".join(missing_cols).encode()
-        ).hexdigest()[:12]
+        key = hashlib.sha256(",".join(missing_cols).encode()).hexdigest()[:12]
         if key not in patterns:
             patterns[key] = {
                 "pattern_hash": key,
@@ -109,7 +107,9 @@ def compute_missing_pattern(
         patterns[key]["row_count"] += 1
 
     result = sorted(
-        patterns.values(), key=lambda p: p["row_count"], reverse=True,
+        patterns.values(),
+        key=lambda p: p["row_count"],
+        reverse=True,
     )[:top_n]
 
     for p in result:

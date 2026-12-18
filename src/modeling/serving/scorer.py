@@ -1,6 +1,4 @@
-"""Scorer — predict churn probabilities on all active customers.
-
-"""
+"""Scorer — predict churn probabilities on all active customers."""
 
 from __future__ import annotations
 
@@ -8,49 +6,32 @@ import logging
 
 import numpy as np
 import pandas as pd
-import xgboost as xgb
 
-from data.preprocessing.training_dataset.sample_weighting import DatasetResult
+from data.preprocessing.training_dataset.dataset import DatasetResult
+from modeling.training.trainer import PUEnsemble
 
 logger = logging.getLogger(__name__)
 
 
 def score_all(
-    model: xgb.Booster,
+    model: PUEnsemble,
     ds: DatasetResult,
     threshold: float,
-    top_percentile: float | None = 10.0,
 ) -> pd.DataFrame:
-    """Score all active customers and attach predictions.
-
-    Args:
-        model: Trained XGBoost Booster.
-        ds: DatasetResult with x_predict (already scaled).
-        threshold: Probability threshold for churn classification.
-
-    Returns:
-        DataFrame with original metadata + churn_probability + churn_flag.
-    """
-    dpredict = xgb.DMatrix(ds.x_predict, feature_names=ds.feature_names)
-    y_prob = model.predict(dpredict)
-
-    if top_percentile is not None:
-        dynamic_threshold = float(np.percentile(y_prob, 100.0 - top_percentile))
-        effective_threshold = max(threshold, dynamic_threshold)
-        logger.info(
-            "Top %.1f%% cutoff requested. Dynamic threshold=%.4f, Original=%.4f",
-            top_percentile, dynamic_threshold, threshold,
-        )
-    else:
-        effective_threshold = threshold
-
+    """Keep the stricter of the validation cutoff and the top-decile cutoff."""
+    y_prob = model.predict(ds.active_df[ds.x_train.columns])
+    if not np.isfinite(y_prob).all() or not len(y_prob):
+        raise ValueError("Missing or invalid PU scores")
+    threshold = max(threshold, float(np.quantile(y_prob, 0.9)))
     scored = ds.active_df.copy()
+    scored["threshold_used"] = threshold
     scored["churn_probability"] = y_prob
-    scored["churn_flag"] = (y_prob >= effective_threshold).astype(int)
+    scored["churn_flag"] = (y_prob >= threshold).astype(int)
 
     logger.info(
-        "Scored %d customers: effective_threshold=%.4f, flagged=%d (%.1f%%)",
-        len(scored), effective_threshold,
+        "Scored %d customers: threshold=%.4f, flagged=%d (%.1f%%)",
+        len(scored),
+        threshold,
         int(scored["churn_flag"].sum()),
         scored["churn_flag"].mean() * 100,
     )
@@ -68,10 +49,9 @@ def compute_score_stats(scored_df: pd.DataFrame) -> dict:
     """
     probs = scored_df["churn_probability"].dropna().values
 
-    if len(probs) == 0:
-        return {"mean": None, "p50": None, "p90": None, "p99": None}
-
-    risk_count = int(scored_df.get("churn_flag", pd.Series(dtype=int)).sum())
+    if len(probs) != len(scored_df) or not len(probs):
+        raise ValueError("Missing scores")
+    risk_count = int(scored_df["churn_flag"].sum())
     active_count = len(scored_df)
 
     return {
@@ -81,13 +61,13 @@ def compute_score_stats(scored_df: pd.DataFrame) -> dict:
         "p99": float(np.quantile(probs, 0.99)),
         "risk_count": risk_count,
         "active_count": active_count,
-        "risk_ratio": risk_count / max(active_count, 1),
+        "risk_ratio": risk_count / active_count,
     }
 
 
 def compute_reasons(
     scored_df: pd.DataFrame,
-    model: xgb.Booster,
+    model: PUEnsemble,
     *,
     top_n: int = 3,
 ) -> pd.DataFrame:
@@ -105,25 +85,16 @@ def compute_reasons(
         scored_df with reason_1, reason_2, ..., reason_N columns added.
     """
     importance = model.get_score(importance_type="gain")
-    if not importance:
-        logger.warning("No feature importance found — skipping reasons")
-        return scored_df
-
     sorted_feats = sorted(importance.items(), key=lambda x: x[1], reverse=True)
     top_feats = [f for f, _ in sorted_feats[:top_n]]
 
     result = scored_df.copy()
     for i, feat in enumerate(top_feats, start=1):
         col_name = f"reason_{i}"
-        if feat in result.columns:
-            median_val = result[feat].median()
-            result[col_name] = np.where(
-                result[feat] > median_val,
-                f"High {feat}",
-                f"Low {feat}",
-            )
-        else:
-            result[col_name] = f"Feature: {feat}"
+        values = result[feat]
+        result[col_name] = pd.Series(
+            np.where(values > values.median(), f"High {feat}", f"Low {feat}"), index=result.index
+        ).where(values.notna(), None)
 
     logger.info("Reasons computed using top-%d features: %s", top_n, top_feats)
     return result

@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 
+from core.database import get_engine
 from features.engineering.aggregation.static import run_static_aggregate
 from features.engineering.aggregation.window.window import render_and_run_all
 from features.engineering.config.app_config import get_config
 from features.engineering.logging_config import get_logger, setup_logging
 from features.engineering.paths import get_engineering_logs_dir, get_engineering_sql_dir
-from features.engineering.pipeline.database import create_pipeline_engine, validate_source_tables
+from features.engineering.pipeline.database import validate_source_tables
 from features.engineering.pipeline.dates import resolve_month_plan
-from features.engineering.pipeline.schema import count_static_customers, reset_pipeline_schemas
+from features.engineering.pipeline.schema import ensure_pipeline_schemas
 
 logger = get_logger("pipeline_main")
 
@@ -19,6 +21,12 @@ DB_STATIC_SQL = get_engineering_sql_dir() / "data_static" / "lifetime_template.s
 
 
 def run(args: argparse.Namespace) -> None:
+    if min(args.month_chunk_size, args.window_group_size) < 1:
+        raise ValueError("Chunk sizes must be positive")
+    if args.resume_window_step6 and not (
+        args.step6_checkpoint and Path(args.step6_checkpoint).is_file()
+    ):
+        raise ValueError("Resume requires an existing checkpoint")
     setup_logging()
 
     logger.info("=" * 60)
@@ -31,7 +39,7 @@ def run(args: argparse.Namespace) -> None:
 
         logger.info("\n[STEP 1] Database Connection")
         logger.info("-" * 60)
-        engine = create_pipeline_engine(getattr(args, "database_url", None))
+        engine = get_engine(cfg.database)
 
         logger.info("\n[STEP 2] Source Table Validation")
         logger.info("-" * 60)
@@ -41,42 +49,36 @@ def run(args: argparse.Namespace) -> None:
         logger.info("-" * 60)
         start_date, end_date, months, window_sizes = resolve_month_plan(
             engine,
-            start_value=getattr(args, "start", None),
-            end_value=getattr(args, "end", None),
+            start_value=args.start,
+            end_value=args.end,
         )
-        logger.info(f"[OK] Date range configured: {len(months)} months ({start_date.date()} to {end_date.date()})")
+        logger.info(f"Period: {len(months)} months ({start_date.date()} to {end_date.date()})")
         logger.info(f"[OK] Window sizes: {window_sizes}")
 
         logger.info("\n[STEP 4] Schema Setup")
         logger.info("-" * 60)
-        reset_pipeline_schemas(engine, DB_STATIC_SQL)
+        ensure_pipeline_schemas(engine, DB_STATIC_SQL)
 
         logger.info("\n[STEP 5] Static Feature Aggregation")
         logger.info("-" * 60)
-        run_static_aggregate(engine)
-        count = count_static_customers(engine)
-        if count == 0:
-            logger.warning("[WARN] Static feature table is empty after first run. Retrying static aggregation once...")
-            run_static_aggregate(engine)
-            count = count_static_customers(engine)
-        if count == 0:
-            logger.error("[FAILED] Static feature table is empty after retry! Check data_static aggregation.")
-            raise ValueError("Static feature table is empty after retry!")
+        run_static_aggregate(
+            engine, cfg.features.static_data_start_date, end_date.strftime("%Y-%m-%d")
+        )
         logger.info("[OK] Static phase completed. Proceeding to window phase...")
 
         logger.info("\n[STEP 6] Window Feature Aggregation")
         logger.info("-" * 60)
         logger.info(f"Rendering and executing {len(months)} month(s) of feature aggregation...")
-        worker_count = max(1, cfg.features.window_max_workers) if cfg.features.parallel_render else 1
-        logger.info(f"Window execution mode: {'parallel' if worker_count > 1 else 'sequential'} ({worker_count} worker)")
-        month_chunk_size = int(getattr(args, "month_chunk_size", 2) or 2)
-        window_group_size = int(getattr(args, "window_group_size", 2) or 2)
-        resume_window_step6 = bool(getattr(args, "resume_window_step6", False))
-        step6_checkpoint = getattr(
-            args,
-            "step6_checkpoint",
-            str(get_engineering_logs_dir() / "step6_window_checkpoint.json"),
+        worker_count = (
+            max(1, cfg.features.window_max_workers) if cfg.features.parallel_render else 1
         )
+        logger.info(
+            f"Window: {'parallel' if worker_count > 1 else 'sequential'} ({worker_count} worker)"
+        )
+        month_chunk_size = args.month_chunk_size
+        window_group_size = args.window_group_size
+        resume_window_step6 = args.resume_window_step6
+        step6_checkpoint = args.step6_checkpoint
         logger.info(
             f"Step 6 chunking: month_chunk_size={month_chunk_size}, "
             f"window_group_size={window_group_size}, resume={resume_window_step6}"
@@ -86,7 +88,6 @@ def run(args: argparse.Namespace) -> None:
             engine,
             months,
             window_sizes,
-            enable_optimization=cfg.features.enable_window_optimization,
             recompute_last_n=cfg.features.recompute_last_n_windows,
             batch_size=cfg.features.batch_insert_size,
             max_workers=worker_count,
@@ -112,12 +113,6 @@ def run(args: argparse.Namespace) -> None:
         logger.info("=" * 60)
         logger.info(f"Log file: {(get_engineering_logs_dir() / 'pipeline.log').resolve()}")
 
-    except Exception as exc:
-        logger.error("\n" + "=" * 60)
-        logger.error("[FAILED] FEATURE GENERATION PIPELINE FAILED")
-        logger.error("=" * 60)
-        logger.exception(f"Error: {exc}")
-        raise
     finally:
         if engine is not None:
             logger.info("\nCleaning up database resources...")

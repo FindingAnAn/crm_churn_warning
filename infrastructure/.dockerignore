@@ -13,3 +13,12 @@ infrastructure/docker-compose*.yaml
 venv/
 .venv/
 .vscode/
+
+.env.*
+**/.env*
+**/secret/
+**/secrets/
+**/conventions/
+.uv-cache/
+*.pem
+*.key

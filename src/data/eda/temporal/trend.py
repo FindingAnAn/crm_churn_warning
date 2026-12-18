@@ -1,6 +1,4 @@
-"""Feature trend detection across monthly snapshots.
-
-"""
+"""Feature trend detection across monthly snapshots."""
 
 from __future__ import annotations
 
@@ -43,12 +41,17 @@ def compute_feature_trends(
 
     if n_months < 3:
         logger.warning(
-            "Trend detection requires >= 3 months; got %d", n_months,
+            "Trend detection requires >= 3 months; got %d",
+            n_months,
         )
         return pd.DataFrame(
             columns=[
-                "feature_name", "n_months", "slope",
-                "r_squared", "p_value", "is_trending",
+                "feature_name",
+                "n_months",
+                "slope",
+                "r_squared",
+                "p_value",
+                "is_trending",
             ],
         )
 
@@ -70,14 +73,16 @@ def compute_feature_trends(
         n_valid = int(valid.sum())
 
         if n_valid < 3:
-            rows.append({
-                "feature_name": col,
-                "n_months": n_valid,
-                "slope": None,
-                "r_squared": None,
-                "p_value": None,
-                "is_trending": False,
-            })
+            rows.append(
+                {
+                    "feature_name": col,
+                    "n_months": n_valid,
+                    "slope": None,
+                    "r_squared": None,
+                    "p_value": None,
+                    "is_trending": False,
+                }
+            )
             continue
 
         xv, yv = x[valid], y[valid]
@@ -105,13 +110,15 @@ def compute_feature_trends(
         else:
             p_val = 1.0
 
-        rows.append({
-            "feature_name": col,
-            "n_months": n_valid,
-            "slope": round(float(slope), 8),
-            "r_squared": round(float(r_sq), 6),
-            "p_value": round(p_val, 8),
-            "is_trending": bool(p_val < p_threshold),
-        })
+        rows.append(
+            {
+                "feature_name": col,
+                "n_months": n_valid,
+                "slope": round(float(slope), 8),
+                "r_squared": round(float(r_sq), 6),
+                "p_value": round(p_val, 8),
+                "is_trending": bool(p_val < p_threshold),
+            }
+        )
 
     return pd.DataFrame(rows)

@@ -1,11 +1,11 @@
-"""Database configuration.
-
-"""
+"""Database configuration."""
 
 from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+
+from sqlalchemy.engine import URL
 
 
 @dataclass(frozen=True)
@@ -34,9 +34,6 @@ class PostgresConfig:
         Required env vars (prefix PG_):
             PG_HOST, PG_PORT, PG_DB, PG_USER, PG_PW
 
-        Safe defaults are provided only for host/port (non-sensitive).
-        User and password MUST be set via environment for security.
-
         Raises:
             EnvironmentError: If required secrets (PG_USER, PG_PW) are missing.
         """
@@ -50,9 +47,9 @@ class PostgresConfig:
             )
 
         return cls(
-            host=os.getenv("PG_HOST", "localhost"),
-            port=int(os.getenv("PG_PORT", "5432")),
-            dbname=os.getenv("PG_DB", "churn"),
+            host=os.environ["PG_HOST"],
+            port=int(os.environ["PG_PORT"]),
+            dbname=os.environ["PG_DB"],
             user=user,
             password=password,
         )
@@ -78,17 +75,25 @@ class PostgresConfig:
     # ── Derived values ─────────────────────────────────────
     def dsn(self) -> str:
         """libpq-style DSN (for psycopg2.connect)."""
-        return f"host={self.host} port={self.port} dbname={self.dbname} user={self.user} password={self.password}"
+        return (
+            f"host={self.host} port={self.port} dbname={self.dbname} "
+            f"user={self.user} password={self.password}"
+        )
 
     def sqlalchemy_url(self) -> str:
         """SQLAlchemy connection URL."""
-        return f"postgresql+psycopg2://{self.user}:{self.password}@{self.host}:{self.port}/{self.dbname}"
+        return URL.create(
+            "postgresql+psycopg2",
+            username=self.user,
+            password=self.password,
+            host=self.host,
+            port=self.port,
+            database=self.dbname,
+        ).render_as_string(hide_password=False)
 
     # ── Safe representation ────────────────────────────────
     def to_safe_dict(self) -> dict[str, str | int]:
-        """Return config dict with password masked (for logging/debug).
-
-        """
+        """Return config dict with password masked (for logging/debug)."""
         return {
             "host": self.host,
             "port": self.port,

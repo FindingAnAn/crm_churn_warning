@@ -1,6 +1,4 @@
-"""Model training configuration.
-
-"""
+"""Model training configuration."""
 
 from __future__ import annotations
 
@@ -21,9 +19,9 @@ class ModelConfig:
         gamma: Minimum loss reduction for further partition.
         reg_alpha: L1 regularization on weights.
         reg_lambda: L2 regularization on weights.
-        early_stopping_rounds: Stop if eval metric doesn't improve.
+        n_bags: Number of balanced PU samples.
         eval_metric: Metric(s) for evaluation during training.
-        scale_pos_weight: Set to 1.0 — PU weights handled via sample_weight.
+        scale_pos_weight: Set to 1.0 — each bag is balanced.
         random_state: Reproducibility seed.
     """
 
@@ -35,7 +33,7 @@ class ModelConfig:
     # ── Boosting ──────────────────────────────────────────
     learning_rate: float = 0.05
     n_estimators: int = 500
-    early_stopping_rounds: int = 30
+    n_bags: int = 10
 
     # ── Regularization ────────────────────────────────────
     subsample: float = 0.8
@@ -52,16 +50,11 @@ class ModelConfig:
     min_roc_auc: float = 0.05
     f2_improve_eps: float = 1e-6
 
-    # ── Scoring ───────────────────────────────────────────
-    risk_threshold_pct: float = 70.0
-
     # ── Misc ──────────────────────────────────────────────
     random_state: int = 42
 
     def validate(self) -> None:
-        """Validate configuration values.
-
-        """
+        """Validate configuration values."""
         if self.max_depth < 1:
             raise ValueError(f"max_depth must be >= 1, got {self.max_depth}")
         if not (0 < self.learning_rate <= 1):
@@ -72,8 +65,8 @@ class ModelConfig:
             raise ValueError(f"subsample must be in (0, 1], got {self.subsample}")
         if not (0 < self.colsample_bytree <= 1):
             raise ValueError(f"colsample_bytree must be in (0, 1], got {self.colsample_bytree}")
-        if not (0 <= self.risk_threshold_pct <= 100):
-            raise ValueError(f"risk_threshold_pct must be in [0, 100], got {self.risk_threshold_pct}")
+        if self.n_bags < 2:
+            raise ValueError("PU bagging requires at least two bags")
 
     def to_xgb_params(self) -> dict:
         """Convert to XGBoost parameter dict."""
@@ -91,16 +84,4 @@ class ModelConfig:
             "scale_pos_weight": self.scale_pos_weight,
             "seed": self.random_state,
             "verbosity": 1,
-        }
-
-    def to_safe_dict(self) -> dict:
-        """Return config as a logging-safe dictionary."""
-        return {
-            "max_depth": self.max_depth,
-            "learning_rate": self.learning_rate,
-            "n_estimators": self.n_estimators,
-            "subsample": self.subsample,
-            "colsample_bytree": self.colsample_bytree,
-            "early_stopping_rounds": self.early_stopping_rounds,
-            "risk_threshold_pct": self.risk_threshold_pct,
         }

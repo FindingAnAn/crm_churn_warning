@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
+from datetime import date
 from typing import Any
 
 from sqlalchemy.engine import Engine
@@ -15,6 +17,10 @@ def render_lifetime_asof_sql(
     data_start: str,
     as_of_date: str,
 ) -> tuple[str, str]:
+    if not re.fullmatch(r"data_window\.cus_lifetime_[0-9]+m_[0-9]{4}_[0-9]{4}", table_name):
+        raise ValueError("Invalid lifetime table")
+    data_start = date.fromisoformat(data_start).isoformat()
+    as_of_date = date.fromisoformat(as_of_date).isoformat()
     create_sql = f"""
     CREATE TABLE IF NOT EXISTS {table_name} (
         cms_code_enc VARCHAR(64) PRIMARY KEY,
@@ -89,12 +95,13 @@ def render_lifetime_asof_sql(
         COALESCE(AVG(order_score), 0)::double precision,
         COALESCE(AVG(satisfaction_score), 0)::double precision,
         COALESCE(SUM(international)::double precision / NULLIF(SUM(item_count), 0), 0),
-        COALESCE(SUM(CASE WHEN intra_province = 1 THEN 1 ELSE 0 END)::double precision / NULLIF(SUM(item_count), 0), 0)
+        COALESCE(SUM(CASE WHEN intra_province = 1 THEN 1 ELSE 0 END)::double precision
+            / NULLIF(SUM(item_count), 0), 0)
     FROM public.cas_customer
     WHERE report_month >= DATE '{data_start}'
       AND report_month <= DATE '{as_of_date}'
     GROUP BY cms_code_enc;
-    """
+    """  # noqa: S608
 
     return create_sql, insert_sql
 

@@ -1,9 +1,9 @@
 """Filesystem adapter for incoming ZIP data."""
 
-import os
 import re
-from dataclasses import dataclass
 from pathlib import Path
+
+from settings.paths import FSConfig
 
 # Regex tên ZIP:
 ZIP_RE = re.compile(
@@ -13,33 +13,6 @@ ZIP_RE = re.compile(
     re.IGNORECASE,
 )
 
-@dataclass
-class FSConfig:
-    """Config cho filesystem."""
-    incoming_dir: Path
-    saved_dir: Path
-    fail_dir: Path
-
-    def ensure_dirs(self) -> None:
-        """Đảm bảo các thư mục tồn tại."""
-        self.incoming_dir.mkdir(parents=True, exist_ok=True)
-        self.saved_dir.mkdir(parents=True, exist_ok=True)
-        self.fail_dir.mkdir(parents=True, exist_ok=True)
-
-    @classmethod
-    def from_env(cls) -> "FSConfig":
-        """
-        Factory method dùng trong sensor / job:
-        - Đọc env (nếu có)
-        - Tạo FSConfig
-        - Gọi ensure_dirs()
-        """
-        inc = Path(os.getenv("CSKH_FILE_PATH", "data/ftp_churn"))
-        sav = Path(os.getenv("SAVED_DIR", "data/saved"))
-        fail = Path(os.getenv("FAIL_DIR", "data/fail"))
-        cfg = cls(incoming_dir=inc, saved_dir=sav, fail_dir=fail)
-        cfg.ensure_dirs()
-        return cfg
 
 def list_zip_files(src: Path | FSConfig) -> list[Path]:
     """Trả về list các file ZIP trong incoming_dir, lọc theo pattern."""
@@ -48,4 +21,6 @@ def list_zip_files(src: Path | FSConfig) -> list[Path]:
     else:
         incoming_dir = src
 
-    return [p for p in sorted(incoming_dir.glob("*.zip")) if ZIP_RE.fullmatch(p.name)]
+    if not incoming_dir.is_dir():
+        raise FileNotFoundError(incoming_dir)
+    return sorted(incoming_dir.glob("*.zip"))

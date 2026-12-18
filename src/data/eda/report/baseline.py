@@ -2,7 +2,7 @@
 
 Save a "healthy" reference state and compare future runs against it.
 
-``data.preprocessing.training_dataset.prototype_cache``.
+
 """
 
 from __future__ import annotations
@@ -66,20 +66,23 @@ def save_baseline(
             profile_json = CAST(EXCLUDED.profile_json AS JSONB),
             saved_at = now(),
             saved_run_id = EXCLUDED.saved_run_id
-    """)
+    """)  # noqa: S608
 
     payload = []
     for _, row in desc.iterrows():
         stats = {
-            k: v for k, v in row.to_dict().items()
-            if k != "feature_name" and v is not None and not _is_nan(v)
+            k: v
+            for k, v in row.to_dict().items()
+            if k != "feature_name" and v is not None and not pd.isna(v)
         }
-        payload.append({
-            "feature_name": str(row["feature_name"]),
-            "stats_json": json.dumps(stats, ensure_ascii=False, default=str),
-            "profile_json": None,
-            "saved_run_id": run_id,
-        })
+        payload.append(
+            {
+                "feature_name": str(row["feature_name"]),
+                "stats_json": json.dumps(stats, ensure_ascii=False, default=str),
+                "profile_json": None,
+                "saved_run_id": run_id,
+            }
+        )
 
     with engine.begin() as conn:
         conn.execute(q, payload)
@@ -106,7 +109,7 @@ def load_baseline(
         SELECT feature_name, stats_json, profile_json, saved_run_id
         FROM {schema}.baseline_snapshot
         ORDER BY feature_name
-    """)
+    """)  # noqa: S608
     with engine.connect() as conn:
         rows = conn.execute(q).fetchall()
 
@@ -118,9 +121,7 @@ def load_baseline(
         stats = r[1] if isinstance(r[1], dict) else json.loads(r[1] or "{}")
         result[r[0]] = {
             "stats": stats,
-            "profile": r[2] if isinstance(r[2], dict) else (
-                json.loads(r[2]) if r[2] else None
-            ),
+            "profile": r[2] if isinstance(r[2], dict) else (json.loads(r[2]) if r[2] else None),
             "saved_run_id": r[3],
         }
     return result
@@ -149,15 +150,28 @@ def compare_to_baseline(
     if desc.empty or not baseline:
         return pd.DataFrame(
             columns=[
-                "feature_name", "stat_name",
-                "baseline_value", "current_value",
-                "delta", "delta_pct",
+                "feature_name",
+                "stat_name",
+                "baseline_value",
+                "current_value",
+                "delta",
+                "delta_pct",
             ],
         )
 
     stat_cols = [
-        "mean", "median", "std", "skew", "kurtosis",
-        "min_val", "max_val", "p5", "p25", "p50", "p75", "p95",
+        "mean",
+        "median",
+        "std",
+        "skew",
+        "kurtosis",
+        "min_val",
+        "max_val",
+        "p5",
+        "p25",
+        "p50",
+        "p75",
+        "p95",
     ]
     rows: list[dict] = []
 
@@ -172,7 +186,7 @@ def compare_to_baseline(
             base = base_stats.get(stat)
             if cur is None or base is None:
                 continue
-            if _is_nan(cur) or _is_nan(base):
+            if pd.isna(cur) or pd.isna(base):
                 continue
 
             cur_f = float(cur)
@@ -180,20 +194,15 @@ def compare_to_baseline(
             delta = cur_f - base_f
             delta_pct = (delta / base_f) if base_f != 0 else None
 
-            rows.append({
-                "feature_name": fname,
-                "stat_name": stat,
-                "baseline_value": round(base_f, 6),
-                "current_value": round(cur_f, 6),
-                "delta": round(delta, 6),
-                "delta_pct": round(delta_pct, 6) if delta_pct is not None else None,
-            })
+            rows.append(
+                {
+                    "feature_name": fname,
+                    "stat_name": stat,
+                    "baseline_value": round(base_f, 6),
+                    "current_value": round(cur_f, 6),
+                    "delta": round(delta, 6),
+                    "delta_pct": round(delta_pct, 6) if delta_pct is not None else None,
+                }
+            )
 
     return pd.DataFrame(rows)
-
-
-def _is_nan(v: object) -> bool:
-    try:
-        return pd.isna(v)
-    except (TypeError, ValueError):
-        return False

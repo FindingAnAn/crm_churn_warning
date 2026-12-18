@@ -1,6 +1,4 @@
-"""EDA report assembly — orchestrate all analysis functions.
-
-"""
+"""EDA report assembly — orchestrate all analysis functions."""
 
 from __future__ import annotations
 
@@ -80,7 +78,9 @@ def build_eda_report(
     """
     feats = config.feature_cols
     logger.info(
-        "Building EDA report: %d features, %d rows", len(feats), len(df),
+        "Building EDA report: %d features, %d rows",
+        len(feats),
+        len(df),
     )
 
     # ── Requirement A: Feature statistics ──────────────
@@ -93,7 +93,10 @@ def build_eda_report(
 
     logger.info("Computing outlier stats ...")
     out = compute_outlier_stats(
-        df, feats, config.outlier_iqr_factor, config.outlier_zscore_threshold,
+        df,
+        feats,
+        config.outlier_iqr_factor,
+        config.outlier_zscore_threshold,
     )
 
     logger.info("Computing correlation matrix ...")
@@ -109,7 +112,11 @@ def build_eda_report(
         cls_dist = compute_class_distribution(df[target_col])
         pb = compute_point_biserial(df, feats, target_col)
         woe = compute_all_woe_iv(
-            df, feats, target_col, config.n_bins, config.woe_min_pct,
+            df,
+            feats,
+            target_col,
+            config.n_bins,
+            config.woe_min_pct,
         )
     else:
         logger.info("No target column — skipping target analysis")
@@ -168,14 +175,10 @@ def report_to_summary_dict(report: EdaReport) -> dict:
     if not report.descriptive_stats.empty:
         summary["n_features_analysed"] = len(report.descriptive_stats)
     if not report.missing_stats.empty:
-        high_miss = report.missing_stats[
-            report.missing_stats["missing_pct"] > 0.10
-        ]
+        high_miss = report.missing_stats[report.missing_stats["missing_pct"] > 0.10]
         summary["features_with_high_missing"] = len(high_miss)
     if not report.outlier_stats.empty:
-        high_out = report.outlier_stats[
-            report.outlier_stats["iqr_outlier_pct"] > 0.05
-        ]
+        high_out = report.outlier_stats[report.outlier_stats["iqr_outlier_pct"] > 0.05]
         summary["features_with_high_outliers"] = len(high_out)
     if not report.high_correlations.empty:
         summary["high_correlation_pairs"] = len(report.high_correlations)
@@ -184,16 +187,12 @@ def report_to_summary_dict(report: EdaReport) -> dict:
     if report.class_distribution:
         summary["churn_rate"] = report.class_distribution.get("churn_rate")
     if report.woe_iv is not None and not report.woe_iv.empty:
-        strong = report.woe_iv[
-            report.woe_iv["iv_strength"].isin(["medium", "strong"])
-        ]
+        strong = report.woe_iv[report.woe_iv["iv_strength"].isin(["medium", "strong"])]
         summary["strong_iv_features"] = len(strong)
 
     # Temporal summary
     if report.monthly_drift is not None and not report.monthly_drift.empty:
-        alerts = report.monthly_drift[
-            report.monthly_drift["severity"] == "ALERT"
-        ]
+        alerts = report.monthly_drift[report.monthly_drift["severity"] == "ALERT"]
         summary["drift_alert_count"] = len(alerts)
     if report.feature_trends is not None and not report.feature_trends.empty:
         trending = report.feature_trends[

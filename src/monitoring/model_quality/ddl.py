@@ -16,6 +16,8 @@ def ensure_monitoring_schema(engine: Engine, schema: str = DEFAULT_SCHEMA) -> No
       - <schema>.score_drift
       - <schema>.backtest
     """
+    if not schema.isascii() or not schema.isidentifier():
+        raise ValueError("Invalid schema")
     ddl = f"""
     CREATE SCHEMA IF NOT EXISTS {schema};
 
@@ -108,7 +110,8 @@ def ensure_monitoring_schema(engine: Engine, schema: str = DEFAULT_SCHEMA) -> No
     );
 
     CREATE INDEX IF NOT EXISTS idx_score_drift_created_at ON {schema}.score_drift (created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_feature_drift_created_at ON {schema}.feature_drift (created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_feature_drift_created_at
+        ON {schema}.feature_drift (created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_backtest_created_at ON {schema}.backtest (created_at DESC);
     """
     with engine.begin() as conn:

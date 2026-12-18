@@ -1,6 +1,4 @@
-"""Tests for descriptive statistics.
-
-"""
+"""Tests for descriptive statistics."""
 
 from __future__ import annotations
 
@@ -14,7 +12,9 @@ class TestComputeDescriptiveStats:
     """Verify descriptive statistics computation."""
 
     def test_should_return_correct_mean_when_uniform_data(
-        self, sample_df: pd.DataFrame, sample_feature_cols: list[str],
+        self,
+        sample_df: pd.DataFrame,
+        sample_feature_cols: list[str],
     ) -> None:
         result = compute_descriptive_stats(sample_df, sample_feature_cols)
         row_a = result[result["feature_name"] == "feat_a"].iloc[0]
@@ -22,7 +22,9 @@ class TestComputeDescriptiveStats:
         assert abs(row_a["mean"] - 100.5) < 0.01
 
     def test_should_compute_skew_when_skewed_distribution(
-        self, sample_df: pd.DataFrame, sample_feature_cols: list[str],
+        self,
+        sample_df: pd.DataFrame,
+        sample_feature_cols: list[str],
     ) -> None:
         result = compute_descriptive_stats(sample_df, sample_feature_cols)
         row_a = result[result["feature_name"] == "feat_a"].iloc[0]
@@ -30,10 +32,14 @@ class TestComputeDescriptiveStats:
         assert abs(row_a["skew"]) < 0.5
 
     def test_should_return_correct_percentiles(
-        self, sample_df: pd.DataFrame, sample_feature_cols: list[str],
+        self,
+        sample_df: pd.DataFrame,
+        sample_feature_cols: list[str],
     ) -> None:
         result = compute_descriptive_stats(
-            sample_df, sample_feature_cols, [0.25, 0.50, 0.75],
+            sample_df,
+            sample_feature_cols,
+            [0.25, 0.50, 0.75],
         )
         row_a = result[result["feature_name"] == "feat_a"].iloc[0]
         assert abs(row_a["p50"] - 100.5) < 1.0
@@ -45,13 +51,16 @@ class TestComputeDescriptiveStats:
         assert result.iloc[0]["count"] == 0
 
     def test_should_ignore_nonexistent_columns(
-        self, sample_df: pd.DataFrame,
+        self,
+        sample_df: pd.DataFrame,
     ) -> None:
         result = compute_descriptive_stats(sample_df, ["no_such_col"])
         assert result.empty
 
     def test_should_return_one_row_per_feature(
-        self, sample_df: pd.DataFrame, sample_feature_cols: list[str],
+        self,
+        sample_df: pd.DataFrame,
+        sample_feature_cols: list[str],
     ) -> None:
         result = compute_descriptive_stats(sample_df, sample_feature_cols)
         assert len(result) == 3

@@ -5,6 +5,7 @@ Produces an HTML report with charts saved to the reports volume.
 
 Schedule: None (triggered by ds_churn_ingest, parallel with ds_churn_features)
 """
+
 from __future__ import annotations
 
 from airflow import DAG
@@ -30,7 +31,6 @@ with DAG(
     Triggered in parallel with `ds_churn_features` by `ds_churn_ingest`.
     """,
 ) as dag:
-
     volume = churn_data_volume()
     volume_mount = churn_data_mount()
     data_root = volume_mount.mount_path

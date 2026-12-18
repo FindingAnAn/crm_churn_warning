@@ -1,6 +1,4 @@
-"""Feature-target relationship analysis: point-biserial & WoE/IV.
-
-"""
+"""Feature-target relationship analysis: point-biserial & WoE/IV."""
 
 from __future__ import annotations
 
@@ -49,23 +47,29 @@ def compute_point_biserial(
         valid = feat.notna() & target.notna()
         n = int(valid.sum())
         if n < 3:
-            rows.append({
-                "feature_name": col, "correlation": None, "p_value": None,
-            })
+            rows.append(
+                {
+                    "feature_name": col,
+                    "correlation": None,
+                    "p_value": None,
+                }
+            )
             continue
 
         r = float(feat[valid].corr(target[valid]))
         if np.isnan(r) or abs(r) >= 1.0:
             p_val = 0.0 if abs(r) >= 1.0 else None
         else:
-            t_stat = r * np.sqrt(n - 2) / np.sqrt(1 - r ** 2)
+            t_stat = r * np.sqrt(n - 2) / np.sqrt(1 - r**2)
             p_val = float(2.0 * t_dist.sf(abs(t_stat), df=n - 2))
 
-        rows.append({
-            "feature_name": col,
-            "correlation": round(r, 6),
-            "p_value": round(p_val, 8) if p_val is not None else None,
-        })
+        rows.append(
+            {
+                "feature_name": col,
+                "correlation": round(r, 6),
+                "p_value": round(p_val, 8) if p_val is not None else None,
+            }
+        )
 
     return pd.DataFrame(rows)
 
@@ -110,11 +114,7 @@ def compute_woe_iv(
         return pd.DataFrame(), 0.0
 
     # Quantile binning
-    try:
-        bins = pd.qcut(feat_v, q=n_bins, duplicates="drop")
-    except ValueError:
-        bins = pd.cut(feat_v, bins=max(2, n_bins), duplicates="drop")
-
+    bins = pd.qcut(feat_v, q=n_bins, duplicates="drop")
     grouped = pd.DataFrame({"bin": bins, "target": target_v})
     agg = grouped.groupby("bin", observed=True)["target"].agg(
         ["sum", "count"],
@@ -186,11 +186,13 @@ def compute_all_woe_iv(
 
     for col in cols:
         _, iv = compute_woe_iv(df, col, target_col, n_bins, min_pct)
-        rows.append({
-            "feature_name": col,
-            "iv": round(iv, 6),
-            "iv_strength": _iv_strength(iv),
-        })
+        rows.append(
+            {
+                "feature_name": col,
+                "iv": round(iv, 6),
+                "iv_strength": _iv_strength(iv),
+            }
+        )
 
     result = pd.DataFrame(rows)
     if not result.empty:

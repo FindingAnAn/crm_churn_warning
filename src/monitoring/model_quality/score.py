@@ -54,7 +54,7 @@ def upsert_score_drift(
             WHERE horizon=:h
             ORDER BY window_end DESC
             LIMIT :n
-        """)
+        """)  # noqa: S608
         df_hist = pd.read_sql(q_hist, engine, params={"h": int(horizon), "n": int(anomaly_window)})
         vals = [float(x) for x in df_hist["risk_ratio"].dropna().tolist() if x is not None]
         if len(vals) >= 4:
@@ -63,7 +63,7 @@ def upsert_score_drift(
             thresh = med + 3.0 * mad
             if risk_ratio > thresh:
                 is_anom = True
-                reason = f"risk_ratio {risk_ratio:.4f} > median+3*MAD ({thresh:.4f}) over last {len(vals)}"
+                reason = f"risk_ratio {risk_ratio:.4f} > median+3*MAD ({thresh:.4f}) n={len(vals)}"
     payload = {
         "window_end": int(window_end),
         "horizon": int(horizon),
@@ -110,7 +110,7 @@ def upsert_score_drift(
             is_anomaly = EXCLUDED.is_anomaly,
             anomaly_reason = EXCLUDED.anomaly_reason,
             created_at = now()
-    """)
+    """)  # noqa: S608
     with engine.begin() as conn:
         conn.execute(q, payload)
     return payload

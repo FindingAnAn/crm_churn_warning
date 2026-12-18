@@ -1,13 +1,10 @@
-"""Model evaluation — compute metrics on the eval set.
-
-"""
+"""Model evaluation — compute metrics on the eval set."""
 
 from __future__ import annotations
 
 import logging
 
 import numpy as np
-import xgboost as xgb
 from sklearn.metrics import (
     average_precision_score,
     f1_score,
@@ -18,7 +15,8 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
-from data.preprocessing.training_dataset.sample_weighting import DatasetResult
+from data.preprocessing.training_dataset.dataset import DatasetResult
+from modeling.training.trainer import PUEnsemble
 
 logger = logging.getLogger(__name__)
 
@@ -38,21 +36,18 @@ def best_threshold_by_fbeta(
     Returns:
         Optimal threshold value.
     """
+    if set(np.unique(y_true)) != {0, 1}:
+        raise ValueError("Validation requires both classes")
     prec, rec, thresholds = precision_recall_curve(y_true, y_prob)
     beta_sq = beta**2
     f_scores = (1 + beta_sq) * (prec[:-1] * rec[:-1]) / ((beta_sq * prec[:-1]) + rec[:-1] + 1e-9)
     if len(f_scores) == 0:
-        return 0.5
+        raise ValueError("No validation thresholds")
     return float(thresholds[int(np.argmax(f_scores))])
 
 
-def best_threshold_by_f1(y_true: np.ndarray, y_prob: np.ndarray) -> float:
-    """Find the threshold that maximizes F1."""
-    return best_threshold_by_fbeta(y_true, y_prob, beta=1.0)
-
-
 def evaluate_model(
-    model: xgb.Booster,
+    model: PUEnsemble,
     ds: DatasetResult,
 ) -> dict:
     """Evaluate model on the held-out eval set (confirmed churners).
@@ -65,11 +60,10 @@ def evaluate_model(
         Dict with keys: f1, precision, recall, pr_auc, roc_auc, threshold,
         n_eval, n_pos, n_neg.
     """
-    deval = xgb.DMatrix(ds.x_eval, feature_names=ds.feature_names)
-    y_prob = model.predict(deval)
+    y_prob = model.predict(ds.x_eval)
     y_true = ds.y_eval.values.astype(int)
 
-    threshold = best_threshold_by_fbeta(y_true, y_prob, beta=0.5)
+    threshold = best_threshold_by_fbeta(y_true, y_prob, beta=2.0)
     y_pred = (y_prob >= threshold).astype(int)
 
     n_pos = int((y_true == 1).sum())
@@ -77,11 +71,11 @@ def evaluate_model(
 
     metrics = {
         "f1": float(f1_score(y_true, y_pred, zero_division=0)),
-        "f05": float(fbeta_score(y_true, y_pred, beta=0.5, zero_division=0)),
+        "f2": float(fbeta_score(y_true, y_pred, beta=2.0, zero_division=0)),
         "precision": float(precision_score(y_true, y_pred, zero_division=0)),
         "recall": float(recall_score(y_true, y_pred, zero_division=0)),
         "pr_auc": float(average_precision_score(y_true, y_prob)),
-        "roc_auc": float(roc_auc_score(y_true, y_prob)) if n_pos > 0 and n_neg > 0 else 0.0,
+        "roc_auc": float(roc_auc_score(y_true, y_prob)),
         "threshold": float(threshold),
         "n_eval": len(y_true),
         "n_pos": n_pos,
@@ -89,9 +83,9 @@ def evaluate_model(
     }
 
     logger.info(
-        "Eval metrics: F1=%.4f, F0.5(Precision-focus)=%.4f, PR-AUC=%.4f, threshold=%.4f (%d pos / %d neg)",
+        "Eval metrics: F1=%.4f, F2=%.4f, PR-AUC=%.4f, threshold=%.4f (%d pos / %d neg)",
         metrics["f1"],
-        metrics["f05"],
+        metrics["f2"],
         metrics["pr_auc"],
         metrics["threshold"],
         n_pos,

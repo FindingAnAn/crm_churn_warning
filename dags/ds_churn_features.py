@@ -4,6 +4,7 @@ Generates sliding-window features from ingested data.
 
 Schedule: None (triggered by ds_churn_ingest)
 """
+
 from __future__ import annotations
 
 from airflow import DAG
@@ -14,7 +15,7 @@ from runtime_config import churn_data_mount, churn_data_volume, db_secret_ref, g
 with DAG(
     dag_id="ds_churn_features",
     start_date=datetime(2026, 1, 1, tz="Asia/Ho_Chi_Minh"),
-    schedule=None,          # chỉ chạy khi ingest trigger
+    schedule=None,  # chỉ chạy khi ingest trigger
     catchup=False,
     max_active_runs=1,
     default_args={"retries": 1},
@@ -34,9 +35,11 @@ with DAG(
             "-m",
             "features.engineering.cli.generate",
             "--start",
-            get_setting("FEATURE_START_DATE", "2025-01-01"),
+            get_setting("FEATURE_START_DATE"),
         ],
         env_vars={
+            "BUILD_LIFETIME_ASOF": "true",
+            "FEATURE_ENGINE": "postgres",
             "WINDOW_SCHEMA": "data_window",
             "TZ": "Asia/Ho_Chi_Minh",
             "PYTHONUNBUFFERED": "1",
@@ -47,5 +50,3 @@ with DAG(
         is_delete_operator_pod=True,
         get_logs=True,
     )
-
-    run_features

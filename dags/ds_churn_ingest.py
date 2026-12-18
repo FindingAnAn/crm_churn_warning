@@ -5,6 +5,7 @@ validates data quality, and triggers the features DAG.
 
 Schedule: 09:00 on the 13th and 23rd of every month
 """
+
 from __future__ import annotations
 
 from airflow import DAG
@@ -35,9 +36,9 @@ with DAG(
         cmds=["python", "-m", "data.ingestion.scanner"],
         env_vars={
             "TZ": "Asia/Ho_Chi_Minh",
-            "INCOMING_DIR": get_setting("INCOMING_DIR", f"{data_root}/incoming"),
-            "SAVED_DIR": get_setting("SAVED_DIR", f"{data_root}/saved"),
-            "FAIL_DIR": get_setting("FAIL_DIR", f"{data_root}/failed"),
+            "INCOMING_DIR": get_setting("INCOMING_DIR"),
+            "SAVED_DIR": get_setting("SAVED_DIR"),
+            "FAIL_DIR": get_setting("FAIL_DIR"),
         },
         env_from=db_secret_ref(),
         volumes=[volume],
@@ -69,4 +70,3 @@ with DAG(
     )
 
     run_ingestion >> [trigger_features, trigger_eda]
-

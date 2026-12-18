@@ -1,3 +1,5 @@
+> Đánh giá lịch sử trước khi chuyển sang bagging PU. Xem [luồng hiện tại](../../README.md).
+
 # Project Review: End-to-End Customer Churn Prediction System
 
 **Date**: May 14, 2026  

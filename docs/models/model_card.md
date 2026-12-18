@@ -1,26 +1,34 @@
-# Thẻ Mô Hình (Model Card)
+# Churn PU · churn_pu_202612
 
-Mô hình theo quy định phải có Model Card cung cấp mức độ tin tưởng, hiệu năng, và hướng dẫn cho mọi bên liên quan.
+## Nhãn theo khách và thời điểm
 
-## 1. Thông tin chung (Model Details)
-- **Người phát triển:** Nhóm Khoa học Dữ liệu (Data Science Team)
-- **Ngày tạo mô hình:** # TODO(author): Ngày huấn luyện phiên bản này (VD: 2026-04)
-- **Phiên bản:** # TODO(author): vX.Y.Z
-- **Thuật toán/Loại mô hình:** # TODO(author): Random Forest, XGBoost hay Neural Networks?
-- **Giấy phép/Quyền hạn:** Nội bộ (Internal Use Only)
+Chỉ lấy khách có `item_count > 0` tại T. Feature chốt cuối T. Trong hai bảng `label.label_YYMM` của T+1 và T+2, mỗi khách có tối đa một dòng mỗi tháng, nhãn 0 hoặc 1. Bảng thiếu, rỗng, khóa trùng hoặc nhãn sai làm dừng job.
 
-## 2. Mục đích sử dụng (Intended Uses)
-- **Mục đích chính:** # TODO(author): Mô hình dự đoán nhóm khách hàng thuê bao B2B có nguy cơ hủy dịch vụ trong 30 ngày tới.
-- **Người dùng chính (Ai sẽ xem/dùng):** # TODO(author): Chuyên viên CSKH.
-- **Các giới hạn (Out-of-Scope):** # TODO(author): KHÔNG dùng để khóa tự động tài khoản, chỉ dùng cảnh báo. KHÔNG áp dụng cho khách hàng cá nhân (B2C).
+| Thứ tự xét | Nguồn | Điều kiện | y train |
+|---|---|---|---|
+| 1 | confirmed | Có ít nhất một nhãn 1 | 1 |
+| 2 | negative | Có nhãn 0 và không có nhãn 1 | 0 |
+| 3 | order_drop | Chưa có nhãn và giảm đơn dưới ngưỡng | 1 |
+| 4 | unlabeled | Các khách còn lại | 0 |
 
-## 3. Các thông số đầu vào (Factors/Features)
-- # TODO(author): Liệt kê nhanh tập đầu vào hoặc [Link tới `feature_documentation.md`](./feature_documentation.md)
+Đặt M = T+2. Tính tổng `public.cas_customer.item_count` theo khách và tháng. Quy tắc là **6 × đơn M < đơn M−1 + đơn M−2 + đơn M−3**. Với ba tháng trước cùng 10 đơn, 4 đơn đạt điều kiện và 5 đơn không đạt. Nếu thiếu dòng của khách ở một trong bốn tháng, không suy ra nhãn 1. Dòng có 0 đơn là quan sát hợp lệ. Không dùng số đơn sau T làm feature.
 
-## 4. Chỉ số Thiết lập (Metrics)
-# TODO(author): Metrics nào là thước đo chính của model này (VD: F1 Score, Recall, AUC-ROC)? Tại sao chọn metric đó?
-- **Precision:** Chúng ta có chấp nhận báo động giả (False Positive) nhiều để đảm bảo bắt trọn rủi ro không?
-- **Recall:** Tỉ lệ phát hiện thực tế.
+## Chia mẫu theo thời gian
 
-## 5. Cảnh báo và Rủi ro Hệ thống (Caveats & Recommendations)
-- # TODO(author): Nếu thị trường biến động (VD: đổi gói cước toàn cục), mô hình có bị trôi (Data drift) không? Nên retraining định kỳ bao lâu 1 lần (1 tháng/1 tuần)?
+Ví dụ tháng chốt 12/2026, một cửa sổ train.
+
+| Tập | Tháng feature | Tháng nhãn |
+|---|---|---|
+| Train | 06–08/2026 | 09–10/2026 |
+| Validation | 08–10/2026 | 11–12/2026 |
+| Chấm điểm | 10–12/2026 | Dự báo 01–02/2027 |
+
+Với nhiều cửa sổ train, lùi T từng tháng. Validation chỉ dùng khách có nhãn thực. Mô hình chọn ngưỡng tối đa F2 trên validation, vì vậy đây không phải kết quả kiểm định độc lập. Khách được CSKH tiếp cận có thể khác toàn bộ khách active.
+
+## Huấn luyện
+
+Bagging PU kết hợp nhãn âm thật và nhãn dương suy ra. Mỗi XGBoost dùng toàn bộ nhóm 1 và số dòng 0 bằng số dòng 1. Xáo trộn nhóm 0, lấy lần lượt theo vòng để mỗi khách chưa có nhãn được dùng ít nhất một lần. Tối thiểu 10 model, tăng số model khi cần phủ hết nhóm 0. Không nhân bản dữ liệu trên đĩa.
+
+Điểm trung bình của các model dùng để xếp hạng. Cột lưu trữ `churn_probability` chưa được hiệu chỉnh xác suất theo tỷ lệ churn thực tế. Giảm đơn có thể do mùa vụ. Cần đối chiếu nhãn sau đó trước khi kết luận hiệu quả.
+
+Khi xuất cảnh báo, dùng ngưỡng cao hơn giữa ngưỡng validation và phân vị 90% của điểm hiện tại. Nếu nhiều khách đồng điểm, tỷ lệ được chọn có thể vượt 10%.

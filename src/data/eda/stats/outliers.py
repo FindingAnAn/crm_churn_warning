@@ -48,9 +48,12 @@ def compute_outlier_stats(
 
         if n == 0 or s_clean.std() == 0:
             row.update(
-                iqr_lower=None, iqr_upper=None,
-                iqr_outlier_count=0, iqr_outlier_pct=0.0,
-                zscore_outlier_count=0, zscore_outlier_pct=0.0,
+                iqr_lower=None,
+                iqr_upper=None,
+                iqr_outlier_count=0,
+                iqr_outlier_pct=0.0,
+                zscore_outlier_count=0,
+                zscore_outlier_pct=0.0,
             )
         else:
             q1 = float(s_clean.quantile(0.25))

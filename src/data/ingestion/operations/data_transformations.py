@@ -1,95 +1,9 @@
-# ops/data_transformations.py
-"""
-Data transformation rules cho 4 bảng mới:
-- Encoding mappings (customer_code, item_code encryption)
-- Data cleaning (complaint_content regex, datetime normalization)
-- Field filtering & casting
-"""
+"""Strict conversion of the four canonical CSV schemas."""
 
-import hashlib
 import re
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
-
-
-class CustomerEncryption:
-    """
-    Mapping ánh xạ 1:1 mã khách hàng & mã bưu gửi.
-    Simple implementation: hash MD5 (hoặc bạn có thể dùng fernet/AES nếu muốn reversible)
-    """
-
-    def __init__(self, salt: str = "ds_churn_secret_salt"):
-        self.salt = salt
-        self._cache: dict[str, str] = {}
-
-    def encode(self, code: str) -> str:
-        """
-        Mã hóa 1 mã khách hàng/bưu gửi.
-        Dùng cache để đảm bảo ánh xạ 1:1.
-        """
-        if not code or not isinstance(code, str):
-            return None
-
-        code = code.strip().upper()
-        if not code:
-            return None
-
-        if code in self._cache:
-            return self._cache[code]
-
-        # Hash MD5 + salt
-        hasher = hashlib.md5()
-        hasher.update((code + self.salt).encode("utf-8"))
-        encoded = "ENC_" + hasher.hexdigest()[:16].upper()
-
-        self._cache[code] = encoded
-        return encoded
-
-    def save_mapping(self, filepath: str) -> None:
-        """Lưu mapping vào file để có thể dùng lại sau."""
-        import json
-
-        with open(filepath, "w") as f:
-            json.dump(self._cache, f, indent=2)
-
-    def load_mapping(self, filepath: str) -> None:
-        """Tải mapping từ file."""
-        import json
-
-        with open(filepath) as f:
-            self._cache = json.load(f)
-
-
-class ComplaintContentCleaner:
-    """
-    Xóa chuỗi 8 chữ số liên tiếp và các ký tự whitespace gây hiểu nhầm.
-    """
-
-    # Pattern: 8 chữ số liên tiếp hoặc \n, \r\n, \r, U+2028, U+2029
-    PATTERN = re.compile(
-        r"\d{8}"  # 8 consecutive digits
-        r"|\\n"  # escaped newline
-        r"|\\r\\n"  # escaped crlf
-        r"|\\r"  # escaped cr
-        r"|[\r\n\u2028\u2029]"  # actual whitespace chars
-        r"|\\\\"  # escaped backslash
-    )
-
-    @staticmethod
-    def clean(content: str, replace_with: str = " ") -> str:
-        """
-        Làm sạch complaint_content.
-        """
-        if not content or not isinstance(content, str):
-            return None
-
-        # Replace nguy hiểm patterns
-        cleaned = ComplaintContentCleaner.PATTERN.sub(replace_with, content)
-
-        # Normalize spaces
-        cleaned = " ".join(cleaned.split())
-
-        return cleaned if cleaned else None
 
 
 class DatetimeNormalizer:
@@ -124,7 +38,6 @@ class DatetimeNormalizer:
     def normalize(dt_str: str, timezone_offset_hours: int = 7) -> str | None:
         """
         Cố gắng parse datetime string và trả về chuẩn format.
-        Nếu parse thất bại -> return None
         """
         if not dt_str or not isinstance(dt_str, str):
             return None
@@ -141,22 +54,11 @@ class DatetimeNormalizer:
             except ValueError:
                 continue
 
-        # Nếu không parse được -> None
-        return None
-
-
-# ============================================================
-# Safe Type Casting - dùng cho implicit TEXT → INT/DECIMAL/DATE
-# ============================================================
+        raise ValueError("Invalid timestamp")
 
 
 class SafeTypeCaster:
-    """
-    Safely cast TEXT values từ CSV sang các type chuẩn.
-    Trả về:
-    - None nếu invalid (không 0 hoặc "" để Postgres insert NULL)
-    - String chuẩn (để Postgres tự cast khi insert)
-    """
+    """Preserve explicit nulls and reject malformed values."""
 
     @staticmethod
     def to_int(val: Any) -> str | None:
@@ -164,8 +66,6 @@ class SafeTypeCaster:
         Safely cast to INT:
         - Strip whitespace
         - Handle boolean: t/f, true/false, T/F → 1/0
-        - Remove non-digit chars (except -)
-        - Return None if invalid
         """
         if val is None or str(val).strip() == "":
             return None
@@ -180,15 +80,9 @@ class SafeTypeCaster:
         if s in ("F", "FALSE", "N", "NO", "0"):
             return "0"
 
-        # Remove thousand separators & whitespace, keep only digits and -
-        try:
-            s_clean = re.sub(r"[^\d\-]", "", s)
-            if not s_clean or s_clean == "-":
-                return None
-            int_val = int(s_clean)
-            return str(int_val)
-        except (ValueError, TypeError):
-            return None
+        if not re.fullmatch(r"[+-]?[0-9]+", s):
+            raise ValueError("Invalid integer")
+        return str(int(s))
 
     @staticmethod
     def to_decimal(val: Any, precision: int = 3) -> str | None:
@@ -196,7 +90,6 @@ class SafeTypeCaster:
         Safely cast to DECIMAL:
         - Strip whitespace
         - Replace comma with dot (European format)
-        - Return None if invalid
         - Keep as string để Postgres cast
         """
         if val is None or str(val).strip() == "":
@@ -206,40 +99,21 @@ class SafeTypeCaster:
         if s in ("NULL", "NAN", "N/A", ""):
             return None
 
-        try:
-            # Replace comma (European) with dot
-            s_clean = s.replace(",", ".")
-            # Remove other non-numeric chars (except .)
-            s_clean = re.sub(r"[^\d\.\-]", "", s_clean)
-
-            float_val = float(s_clean)
-            # Format với precision
-            formatted = f"{float_val:.{precision}f}"
-            return formatted
-        except (ValueError, TypeError):
-            return None
+        value = Decimal(s.replace(",", "."))
+        if not value.is_finite():
+            raise ValueError("Non-finite decimal")
+        return f"{value:.{precision}f}"
 
     @staticmethod
     def to_timestamp(val: Any) -> str | None:
         """
         Safely cast to TIMESTAMP:
         - Dùng DatetimeNormalizer
-        - Return None if invalid
         """
         if val is None or str(val).strip() == "":
             return None
 
-        val_str = str(val)
-        normalized = DatetimeNormalizer.normalize(val_str)
-
-        # DEBUG: Log if failed to parse
-        if normalized is None and val_str.strip() not in ("", "null", "NULL", "nan", "NAN"):
-            import logging
-
-            logger = logging.getLogger(__name__)
-            logger.warning(f"Failed to parse datetime: '{val_str}' - returning None")
-
-        return normalized
+        return DatetimeNormalizer.normalize(str(val))
 
     @staticmethod
     def clean_string(val: Any) -> str | None:
@@ -264,9 +138,7 @@ class SafeTypeCaster:
 # ============================================================
 
 
-def transform_bccp_orderitem_row(
-    raw_row: dict[str, Any], encrypto: CustomerEncryption | None = None
-) -> dict[str, Any] | None:
+def transform_bccp_orderitem_row(raw_row: dict[str, Any]) -> dict[str, Any] | None:
     """
     Transform 1 row từ bccp_orderitem CSV.
     Dùng SafeTypeCaster để cast TEXT → INT/DECIMAL/TIMESTAMP an toàn.
@@ -283,7 +155,6 @@ def transform_bccp_orderitem_row(
       complaint614;complaint654;complaint234;complaint174;order_score;
       bccp_update_date
 
-    Lưu ý: CSV có item_code_enc, transform sẽ map sang item_code (canonical)
     """
     if not raw_row:
         return None
@@ -295,7 +166,7 @@ def transform_bccp_orderitem_row(
         "crm_code_enc": caster.clean_string(raw_row.get("crm_code_enc")),
         "cms_code_enc": caster.clean_string(raw_row.get("cms_code_enc")),
         "item_code": caster.clean_string(
-            raw_row.get("item_code_enc") or raw_row.get("item_code")
+            raw_row["item_code_enc"]
         ),  # Normalized key = item_code (từ item_code_enc)
         # VARCHAR
         "service_code": caster.clean_string(raw_row.get("service_code")),
@@ -347,9 +218,7 @@ def transform_bccp_orderitem_row(
     }
 
 
-def transform_cas_customer_row(
-    raw_row: dict[str, Any], encrypto: CustomerEncryption | None = None
-) -> dict[str, Any] | None:
+def transform_cas_customer_row(raw_row: dict[str, Any]) -> dict[str, Any] | None:
     """
     Transform 1 row từ cas_customer CSV.
     Dùng SafeTypeCaster để cast TEXT → INT/DECIMAL/TIMESTAMP an toàn.
@@ -435,9 +304,7 @@ def transform_cas_customer_row(
     }
 
 
-def transform_cas_info_row(
-    raw_row: dict[str, Any], encrypto: CustomerEncryption | None = None
-) -> dict[str, Any] | None:
+def transform_cas_info_row(raw_row: dict[str, Any]) -> dict[str, Any] | None:
     """
     Transform 1 row từ cas_info CSV.
     Dùng SafeTypeCaster để cast TEXT → INT/TIMESTAMP an toàn.
@@ -452,22 +319,11 @@ def transform_cas_info_row(
 
     caster = SafeTypeCaster
 
-    # DEBUG: Log raw datetime values for troubleshooting
-    import logging
-
-    logger = logging.getLogger(__name__)
-
     customer_update_date_raw = raw_row.get("customer_update_date")
     contract_sig_first_raw = raw_row.get("contract_sig_first")
 
     customer_update_date_ts = caster.to_timestamp(customer_update_date_raw)
     contract_sig_first_ts = caster.to_timestamp(contract_sig_first_raw)
-
-    # Log only if transformation fails
-    if customer_update_date_raw and not customer_update_date_ts:
-        logger.warning(f"[CAS_INFO] Failed to parse customer_update_date: '{customer_update_date_raw}'")
-    if contract_sig_first_raw and not contract_sig_first_ts:
-        logger.warning(f"[CAS_INFO] Failed to parse contract_sig_first: '{contract_sig_first_raw}'")
 
     return {
         # VARCHAR(100)
@@ -489,7 +345,6 @@ def transform_cas_info_row(
 
 def transform_cms_complaint_row(
     raw_row: dict[str, Any],
-    encrypto: CustomerEncryption | None = None,
 ) -> dict[str, Any] | None:
     """
     Transform 1 dòng cms_complaint.
@@ -500,9 +355,6 @@ def transform_cms_complaint_row(
       delay_complaint;complaint_code;complaint_content;complaint_content_bit;
       complaint_update_date;etl_date
 
-    Lưu ý:
-      - CSV có thể dùng cms_code (không _enc), transform có fallback map thành cms_code_enc
-      - Nếu cần mã hoá thật, có thể dùng encrypto.encode()
     """
     if not raw_row:
         return None
@@ -512,7 +364,7 @@ def transform_cms_complaint_row(
     return {
         # VARCHAR(20) - Normalized key = cms_code_enc (từ CSV cms_code)
         "cms_code_enc": caster.clean_string(raw_row.get("cms_code_enc")),
-        "item_code": caster.clean_string(raw_row.get("item_code") or raw_row.get("item_code_enc")),
+        "item_code": caster.clean_string(raw_row["item_code"]),
         # TIMESTAMPTZ
         "create_complaint_date": caster.to_timestamp(raw_row.get("create_complaint_date")),
         "exp_complaint_date": caster.to_timestamp(raw_row.get("exp_complaint_date")),

@@ -1,6 +1,4 @@
-"""Tests for ModelConfig — validation, serialization, XGBoost params.
-
-"""
+"""Tests for ModelConfig — validation, serialization, XGBoost params."""
 
 from __future__ import annotations
 
@@ -83,20 +81,9 @@ class TestModelConfigValidation:
         with pytest.raises(ValueError, match="colsample_bytree"):
             cfg.validate()
 
-    def test_invalid_risk_threshold_negative(self):
-        cfg = ModelConfig(risk_threshold_pct=-1.0)
-        with pytest.raises(ValueError, match="risk_threshold_pct"):
-            cfg.validate()
-
-    def test_invalid_risk_threshold_above_100(self):
-        cfg = ModelConfig(risk_threshold_pct=101.0)
-        with pytest.raises(ValueError, match="risk_threshold_pct"):
-            cfg.validate()
-
-    def test_valid_risk_threshold_boundaries(self):
-        """0 and 100 should both be valid."""
-        ModelConfig(risk_threshold_pct=0.0).validate()
-        ModelConfig(risk_threshold_pct=100.0).validate()
+    def test_single_bag_rejected(self):
+        with pytest.raises(ValueError):
+            ModelConfig(n_bags=1).validate()
 
 
 class TestModelConfigSerialization:
@@ -114,26 +101,21 @@ class TestModelConfigSerialization:
     def test_to_xgb_params_keys(self):
         params = ModelConfig().to_xgb_params()
         expected_keys = {
-            "objective", "eval_metric", "max_depth", "learning_rate",
-            "subsample", "colsample_bytree", "min_child_weight",
-            "gamma", "reg_alpha", "reg_lambda", "scale_pos_weight",
-            "seed", "verbosity",
+            "objective",
+            "eval_metric",
+            "max_depth",
+            "learning_rate",
+            "subsample",
+            "colsample_bytree",
+            "min_child_weight",
+            "gamma",
+            "reg_alpha",
+            "reg_lambda",
+            "scale_pos_weight",
+            "seed",
+            "verbosity",
         }
         assert set(params.keys()) == expected_keys
-
-    def test_to_safe_dict_no_sensitive_keys(self):
-        """safe_dict should not expose internal details."""
-        safe = ModelConfig().to_safe_dict()
-        assert "reg_alpha" not in safe
-        assert "reg_lambda" not in safe
-        assert "gamma" not in safe
-
-    def test_to_safe_dict_has_key_params(self):
-        safe = ModelConfig().to_safe_dict()
-        assert "max_depth" in safe
-        assert "learning_rate" in safe
-        assert "n_estimators" in safe
-        assert "risk_threshold_pct" in safe
 
     def test_to_xgb_params_reflects_custom_values(self):
         cfg = ModelConfig(max_depth=10, learning_rate=0.1, subsample=0.5)

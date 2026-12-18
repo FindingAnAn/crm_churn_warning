@@ -1,4 +1,5 @@
 """Weekly churn model pipeline DAG."""
+
 from __future__ import annotations
 
 from airflow import DAG
@@ -9,7 +10,7 @@ from runtime_config import churn_data_mount, churn_data_volume, db_secret_ref, g
 with DAG(
     dag_id="ds_churn_pipeline",
     start_date=datetime(2026, 1, 1, tz="Asia/Ho_Chi_Minh"),
-    schedule=get_setting("CHURN_MODEL_SCHEDULE", "0 5 * * 6"),
+    schedule=get_setting("CHURN_MODEL_SCHEDULE"),
     catchup=False,
     max_active_runs=1,
     default_args={"retries": 0},
@@ -34,11 +35,9 @@ with DAG(
         env_vars={
             "TZ": "Asia/Ho_Chi_Minh",
             "PYTHONUNBUFFERED": "1",
-            "CSKH_FILE_PATH": get_setting(
-                "CSKH_FILE_PATH",
-                f"{data_root}/cskh/confirmed_churners.csv",
-            ),
-            "CHURN_MODEL_DIR": get_setting("CHURN_MODEL_DIR", f"{data_root}/models"),
+            "CHURN_AS_OF": "{{ var.value.CHURN_AS_OF }}",
+            "CHURN_TRAIN_MONTHS": "{{ var.value.CHURN_TRAIN_MONTHS }}",
+            "CHURN_MODEL_DIR": get_setting("CHURN_MODEL_DIR"),
         },
         env_from=db_secret_ref(),
         volumes=[volume],

@@ -1,6 +1,4 @@
-"""Descriptive statistics for numeric features.
-
-"""
+"""Descriptive statistics for numeric features."""
 
 from __future__ import annotations
 
@@ -45,8 +43,13 @@ def compute_descriptive_stats(
 
         if s_clean.empty:
             row.update(
-                mean=None, median=None, std=None, skew=None,
-                kurtosis=None, min_val=None, max_val=None,
+                mean=None,
+                median=None,
+                std=None,
+                skew=None,
+                kurtosis=None,
+                min_val=None,
+                max_val=None,
             )
             for p in percentiles:
                 row[f"p{int(p * 100)}"] = None

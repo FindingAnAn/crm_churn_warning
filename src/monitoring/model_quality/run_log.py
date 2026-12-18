@@ -35,7 +35,7 @@ def start_run(
             :prev_best_k, :prev_best_f1, :notes
         )
         ON CONFLICT (run_id) DO NOTHING
-    """)
+    """)  # noqa: S608
     with engine.begin() as conn:
         conn.execute(
             q,
@@ -78,7 +78,7 @@ def finish_run(
             did_score = COALESCE(:did_score, did_score),
             notes = COALESCE(:notes, notes)
         WHERE run_id = :run_id
-    """)
+    """)  # noqa: S608
     with engine.begin() as conn:
         conn.execute(
             q,

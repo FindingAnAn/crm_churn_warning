@@ -38,28 +38,8 @@ def configure_logging(
     global _CONFIGURED
     if _CONFIGURED:
         return
-    _CONFIGURED = True
-
-    # ── Determine if file logging is possible ──────────────
     logs_path = Path(logs_dir)
-    file_logging_enabled = True
-    try:
-        logs_path.mkdir(parents=True, exist_ok=True)
-    except PermissionError:
-        # Container environments often lack write access to the working dir.
-        # Gracefully fallback to console-only logging.
-        print(
-            f"WARNING: No write permission for '{logs_path.resolve()}'. "
-            "File logging disabled — using console only."
-        )
-        file_logging_enabled = False
-    except Exception as e:
-        print(
-            f"WARNING: Could not create log directory '{logs_path}': {e}. "
-            "File logging disabled — using console only."
-        )
-        file_logging_enabled = False
-
+    logs_path.mkdir(parents=True, exist_ok=True)
     root_logger = logging.getLogger()
     root_logger.setLevel(level)
 
@@ -82,22 +62,16 @@ def configure_logging(
     console_handler.setFormatter(console_formatter)
     root_logger.addHandler(console_handler)
 
-    # ── File handler — only if directory is writable ───────
-    if file_logging_enabled:
-        try:
-            file_handler = logging.handlers.RotatingFileHandler(
-                logs_path / f"{app_name}.log",
-                maxBytes=10 * 1024 * 1024,  # 10 MB
-                backupCount=5,
-                encoding="utf-8",
-            )
-            file_handler.setLevel(logging.DEBUG)
-            file_handler.setFormatter(file_formatter)
-            root_logger.addHandler(file_handler)
-        except Exception as e:
-            logging.getLogger(__name__).warning(
-                "File logging initialization failed: %s. Console only.", e
-            )
+    file_handler = logging.handlers.RotatingFileHandler(
+        logs_path / f"{app_name}.log",
+        maxBytes=10 * 1024 * 1024,  # 10 MB
+        backupCount=5,
+        encoding="utf-8",
+    )
+    file_handler.setLevel(logging.DEBUG)
+    file_handler.setFormatter(file_formatter)
+    root_logger.addHandler(file_handler)
+    _CONFIGURED = True
 
 
 def get_logger(name: str) -> logging.Logger:

@@ -1,6 +1,4 @@
-"""Tests for missing-value analysis.
-
-"""
+"""Tests for missing-value analysis."""
 
 from __future__ import annotations
 
@@ -30,7 +28,9 @@ class TestComputeMissingStats:
         assert result.iloc[0]["has_inf"] is True
 
     def test_should_count_partial_nulls(
-        self, sample_df: pd.DataFrame, sample_feature_cols: list[str],
+        self,
+        sample_df: pd.DataFrame,
+        sample_feature_cols: list[str],
     ) -> None:
         result = compute_missing_stats(sample_df, sample_feature_cols)
         row_c = result[result["feature_name"] == "feat_c"].iloc[0]
@@ -43,11 +43,13 @@ class TestComputeMissingPattern:
     """Verify co-missing pattern detection."""
 
     def test_should_identify_cooccurring_nulls(self) -> None:
-        df = pd.DataFrame({
-            "a": [1, np.nan, np.nan, 4],
-            "b": [1, np.nan, np.nan, 4],
-            "c": [1, 2, np.nan, 4],
-        })
+        df = pd.DataFrame(
+            {
+                "a": [1, np.nan, np.nan, 4],
+                "b": [1, np.nan, np.nan, 4],
+                "c": [1, 2, np.nan, 4],
+            }
+        )
         patterns = compute_missing_pattern(df, ["a", "b", "c"])
         assert len(patterns) >= 1
         # Most common pattern: a+b missing together

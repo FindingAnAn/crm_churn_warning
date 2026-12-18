@@ -10,6 +10,7 @@ This repo uses a Python `src/` layout. Production code stays under `src/`; Airfl
 crm_churn_warning/
 ├── dags/                    # Airflow DAGs and DAG-local helpers
 ├── src/                     # Importable production code
+├── notebooks/               # Standalone PU prototype
 ├── tests/                   # Unit and regression tests
 ├── config/                  # Runtime configuration documentation
 ├── scripts/                 # Operational entrypoints
@@ -32,7 +33,7 @@ crm_churn_warning/
 | Application settings | `src/settings/` | Typed environment-backed settings. |
 | Shared infrastructure | `src/core/` | Database and logging primitives. |
 | Data ingestion | `src/data/ingestion/` | ZIP scan, validation, DB load. |
-| Training dataset | `src/data/preprocessing/training_dataset/` | Time-aware labels, split, weights. |
+| Training dataset | `src/data/preprocessing/training_dataset/` | Monthly outcomes and chronological validation. |
 | Feature generation | `src/features/engineering/` | PostgreSQL/Spark feature build logic. |
 | Model training | `src/modeling/training/` | Model fitting only. |
 | Model evaluation | `src/modeling/evaluation/` | Metrics, guardrails, accept/reject. |

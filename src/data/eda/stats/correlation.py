@@ -1,6 +1,4 @@
-"""Feature-feature correlation analysis.
-
-"""
+"""Feature-feature correlation analysis."""
 
 from __future__ import annotations
 
@@ -68,15 +66,19 @@ def extract_high_correlations(
                 pair = (fa, fb) if fa < fb else (fb, fa)
                 if pair not in seen:
                     seen.add(pair)
-                    rows.append({
-                        "feature_a": pair[0],
-                        "feature_b": pair[1],
-                        "correlation": round(float(val), 6),
-                    })
+                    rows.append(
+                        {
+                            "feature_a": pair[0],
+                            "feature_b": pair[1],
+                            "correlation": round(float(val), 6),
+                        }
+                    )
 
     result = pd.DataFrame(rows)
     if not result.empty:
         result = result.sort_values(
-            "correlation", key=lambda x: x.abs(), ascending=False,
+            "correlation",
+            key=lambda x: x.abs(),
+            ascending=False,
         ).reset_index(drop=True)
     return result

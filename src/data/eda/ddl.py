@@ -26,6 +26,8 @@ def ensure_eda_schema(
     - ``<schema>.temporal_drift``    — month-over-month PSI/KS
     - ``<schema>.baseline_snapshot`` — active baseline per feature
     """
+    if not schema.isascii() or not schema.isidentifier():
+        raise ValueError("Invalid schema")
     ddl = f"""
     CREATE SCHEMA IF NOT EXISTS {schema};
 

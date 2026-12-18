@@ -1,6 +1,4 @@
-"""Risk table DDL and insert logic.
-
-"""
+"""Risk table DDL and insert logic."""
 
 from __future__ import annotations
 
@@ -70,16 +68,12 @@ def insert_predictions(
     Returns:
         Number of rows inserted.
     """
-    flagged = scored_df[scored_df.get("churn_flag", 0) == 1].copy()
-    if flagged.empty:
-        logger.warning("No customers flagged — nothing to insert")
-        return 0
-
+    flagged = scored_df[scored_df["churn_flag"] == 1].copy()
     fqn = f"{RISK_SCHEMA}.{RISK_TABLE}"
 
     with engine.begin() as conn:
         if clear_previous:
-            # Business Rule: Truncate the entire table so every run yields a fresh 10% list
+            # Business Rule: Truncate the entire table so every run yields a fresh risk list
             conn.execute(text(f"TRUNCATE TABLE {fqn}"))
             logger.info("TRUNCATED previous predictions from %s", fqn)
 
@@ -87,7 +81,7 @@ def insert_predictions(
         for _, row in flagged.iterrows():
             rows.append(
                 {
-                    "cms_code_enc": str(row.get("cms_code_enc", "")),
+                    "cms_code_enc": str(row["cms_code_enc"]),
                     "churn_probability": float(row["churn_probability"]),
                     "churn_flag": 1,
                     "threshold_used": float(threshold),
@@ -110,7 +104,7 @@ def insert_predictions(
                     (:cms_code_enc, :churn_probability, :churn_flag,
                      :threshold_used, :reason_1, :reason_2, :reason_3,
                      :window_end, :w_star, :horizon)
-            """)
+            """)  # noqa: S608
             conn.execute(insert_sql, rows)
 
     logger.info("Inserted %d risk predictions into %s", len(rows), fqn)

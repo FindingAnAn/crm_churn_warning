@@ -6,10 +6,10 @@ import logging
 from typing import TYPE_CHECKING
 
 import psycopg2
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine
 
 if TYPE_CHECKING:
-    from psycopg2.extensions import connection as PgConnection
+    from psycopg2.extensions import connection
     from sqlalchemy.engine import Engine
 
     from settings.database import PostgresConfig
@@ -56,7 +56,7 @@ def get_pg_conn(
     cfg: PostgresConfig,
     *,
     autocommit: bool = False,
-) -> PgConnection:
+) -> connection:
     """Create a raw psycopg2 connection.
 
     Args:
@@ -75,22 +75,3 @@ def get_pg_conn(
         autocommit,
     )
     return conn
-
-
-def smoke_test(cfg: PostgresConfig) -> bool:
-    """Quick DB connectivity check.
-
-    Returns:
-        True if connection succeeds, False otherwise.
-    """
-    try:
-        engine = get_engine(cfg, pool_size=1, max_overflow=0)
-        with engine.connect() as conn:
-            result = conn.execute(text("SELECT 1"))
-            result.fetchone()
-        engine.dispose()
-        logger.info("Database smoke test PASSED: %s", cfg.host)
-        return True
-    except Exception:
-        logger.exception("Database smoke test FAILED: %s", cfg.host)
-        return False

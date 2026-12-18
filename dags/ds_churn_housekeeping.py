@@ -3,6 +3,7 @@ DAG: ds_churn_housekeeping
 Dọn dẹp định kỳ các runtime folders
 Schedule: 03:00 hàng ngày
 """
+
 from __future__ import annotations
 
 from airflow import DAG
@@ -11,7 +12,7 @@ from pendulum import datetime
 from runtime_config import churn_data_mount, churn_data_volume, db_secret_ref, get_setting
 
 # Housekeeping script nội dung
-HOUSEKEEPING_SCRIPT = '''
+HOUSEKEEPING_SCRIPT = """
 #!/bin/bash
 set -e
 
@@ -87,7 +88,7 @@ if [[ -d "${INCOMING_DIR}" ]]; then
 fi
 
 echo "=== Housekeeping Complete ==="
-'''
+"""
 
 with DAG(
     dag_id="ds_churn_housekeeping",
@@ -98,8 +99,6 @@ with DAG(
     default_args={"retries": 0},
     tags=["ds_churn", "maintenance"],
 ) as dag:
-
-    # Note: For logs sweeping, Airflow logs might be on a different PVC (or not needed locally if ephemeral pod)
     # But we mount /churn_data PVC to sweep bundles, saved, failed data.
     volume = churn_data_volume()
     volume_mount = churn_data_mount()
@@ -114,7 +113,7 @@ with DAG(
         cmds=["/bin/bash", "-c", HOUSEKEEPING_SCRIPT],
         env_vars={
             "CHURN_DATA_ROOT": data_root,
-            "CHURN_MODEL_DIR": get_setting("CHURN_MODEL_DIR", f"{data_root}/models"),
+            "CHURN_MODEL_DIR": get_setting("CHURN_MODEL_DIR"),
         },
         env_from=db_secret_ref(),
         volumes=[volume],

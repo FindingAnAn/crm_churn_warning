@@ -31,8 +31,8 @@ BCCP_ORDERITEM_COLUMNS: list[tuple[str, str, int]] = [
     ("rec_district_code", "INT", 16),
     ("rec_commune_code", "INT", 17),
     ("region", "VARCHAR(20)", 18),
-    ("sending_time", "DATETIME", 19),
-    ("ending_time", "DATETIME", 20),
+    ("sending_time", "TIMESTAMP", 19),
+    ("ending_time", "TIMESTAMP", 20),
     ("rec_success", "INT", 21),
     ("refunded", "INT", 22),
     ("no_accepted", "INT", 23),
@@ -55,7 +55,7 @@ BCCP_ORDERITEM_COLUMNS: list[tuple[str, str, int]] = [
     ("complaint234", "INT", 40),
     ("complaint174", "INT", 41),
     ("order_score", "DECIMAL(10,3)", 42),
-    ("bccp_update_date", "DATETIME", 43),
+    ("bccp_update_date", "TIMESTAMP", 43),
 ]
 
 # ============================================================
@@ -64,14 +64,15 @@ BCCP_ORDERITEM_COLUMNS: list[tuple[str, str, int]] = [
 CMS_COMPLAINT_COLUMNS: list[tuple[str, str, int]] = [
     ("cms_code_enc", "VARCHAR(20)", 1),
     ("item_code", "VARCHAR(20)", 2),
-    ("create_complaint_date", "DATETIME", 3),
-    ("exp_complaint_date", "DATETIME", 4),
-    ("close_complaint_date", "DATETIME", 5),
+    ("create_complaint_date", "TIMESTAMP", 3),
+    ("exp_complaint_date", "TIMESTAMP", 4),
+    ("close_complaint_date", "TIMESTAMP", 5),
     ("delay_complaint", "INT", 6),
     ("complaint_code", "INT", 7),
     ("complaint_content", "TEXT", 8),
     ("complaint_content_bit", "INT", 9),
-    ("complaint_update_date", "DATETIME", 10),
+    ("complaint_update_date", "TIMESTAMP", 10),
+    ("etl_date", "TIMESTAMP", 11),
 ]
 
 # ============================================================
@@ -119,7 +120,7 @@ CAS_CUSTOMER_COLUMNS: list[tuple[str, str, int]] = [
     ("complaint654", "INT", 39),
     ("complaint234", "INT", 40),
     ("complaint174", "INT", 41),
-    ("updated_at", "DATETIME", 42),
+    ("updated_at", "TIMESTAMP", 42),
 ]
 
 # ============================================================
@@ -129,14 +130,14 @@ CAS_INFO_COLUMNS: list[tuple[str, str, int]] = [
     ("cms_code_enc", "VARCHAR(20)", 1),
     ("crm_code_enc", "VARCHAR(20)", 2),
     ("cus_province", "INT", 3),
-    ("contract_service", "DATETIME", 4),
-    ("contract_sig_first", "DATETIME", 5),
+    ("contract_service", "INT", 4),
+    ("contract_sig_first", "TIMESTAMP", 5),
     ("tenure", "INT", 6),
     ("custype", "INT", 7),
     ("contract_classify", "INT", 8),
     ("contract_mgr_org", "INT", 9),
     ("cus_poscode", "INT", 10),
-    ("customer_update_date", "DATETIME", 11),
+    ("customer_update_date", "TIMESTAMP", 11),
 ]
 
 # ============================================================
@@ -210,12 +211,14 @@ def get_prod_table_ddl(table_base: str, table_name: str, prod_schema: str = "pub
             ...
         );
     """
+    if not prod_schema.isidentifier() or not table_name.isidentifier():
+        raise ValueError("Invalid table name")
     schema = get_table_schema(table_base)
 
     # Build column definitions
     cols = [f'"{col_name}" {dtype}' for col_name, dtype, _ in schema]
     col_list = ",\n    ".join(cols)
 
-    return f"""CREATE TABLE IF NOT EXISTS {table_name} (
+    return f"""CREATE TABLE IF NOT EXISTS "{prod_schema}"."{table_name}" (
     {col_list}
 );"""

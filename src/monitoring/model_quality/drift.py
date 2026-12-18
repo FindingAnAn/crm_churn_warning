@@ -55,7 +55,7 @@ def compute_feature_profile(
 
 def compute_feature_drift(df_current: pd.DataFrame, profile: dict) -> pd.DataFrame:
     rows = []
-    num_prof = profile.get("numeric", {}) or {}
+    num_prof = profile["numeric"]
     for feat, p in num_prof.items():
         if feat not in df_current.columns:
             rows.append(
@@ -85,7 +85,9 @@ def compute_feature_drift(df_current: pd.DataFrame, profile: dict) -> pd.DataFra
                 "severity": sev,
                 "details_json": {
                     "train_n": p.get("n"),
-                    "cur_n": int(pd.to_numeric(df_current[feat], errors="coerce").dropna().shape[0]),
+                    "cur_n": int(
+                        pd.to_numeric(df_current[feat], errors="coerce").dropna().shape[0]
+                    ),
                 },
             }
         )
@@ -123,7 +125,7 @@ def upsert_feature_drift(
             is_anomaly = EXCLUDED.is_anomaly,
             details_json = EXCLUDED.details_json,
             created_at = now()
-    """)
+    """)  # noqa: S608
     payload = []
     for _, r in drift_df.iterrows():
         psi = r.get("psi")
@@ -141,7 +143,7 @@ def upsert_feature_drift(
                 else None,
                 "severity": str(sev) if sev else None,
                 "is_anomaly": is_anom,
-                "details_json": json.dumps(r.get("details_json") or {}, ensure_ascii=False),
+                "details_json": json.dumps(r["details_json"], ensure_ascii=False),
             }
         )
 

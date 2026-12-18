@@ -41,22 +41,18 @@ def unzip_and_discover(zip_path: Path, fs_cfg: FSConfig) -> dict:
     # 1) Decode tên ZIP -> meta
     try:
         meta = parse_zip_and_decide_names(zip_path)
-    except Exception as e:
+    except ValueError as e:
         # ZIP name invalid -> copy ZIP vào fail_data, KHÔNG move
         fail_path = fs_cfg.fail_dir / zip_path.name
         fail_path.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            shutil.copy2(str(zip_path), str(fail_path))
-            logger.error(f"ZIP name invalid: {zip_path.name} - copied to fail_data")
-        except Exception as copy_err:
-            logger.error(f"ZIP name invalid: {zip_path.name} - also failed to copy to fail_data: {copy_err}")
+        shutil.copy2(str(zip_path), str(fail_path))
+        logger.error(f"ZIP name invalid: {zip_path.name} - copied to fail_data")
         logger.error(f"  Reason: {e}")
         raise RuntimeError(f"Invalid ZIP name: {zip_path.name}") from e
 
     base = meta["base"]
-    table_name = meta["table_name"]
     month_folder = meta["month_folder"]
-    mode = meta.get("mode", "monthly")
+    mode = meta["mode"]
 
     # 2) Thư mục giải nén (trong saved_data)
     extract_dir = fs_cfg.saved_dir / base / month_folder
@@ -64,42 +60,30 @@ def unzip_and_discover(zip_path: Path, fs_cfg: FSConfig) -> dict:
 
     # 3) COPY ZIP từ incoming_dir sang extract_dir (KHÔNG move/xoá zip_path)
     dest_zip = extract_dir / zip_path.name
-    if dest_zip.exists():
-        dest_zip.unlink()  # overwrite bản cũ nếu có
-
     shutil.copy2(str(zip_path), str(dest_zip))
     logger.info(f"Copied ZIP from {zip_path.name} to {extract_dir}")
 
     # 4) Giải nén từ bản trong saved_data
     try:
         with zipfile.ZipFile(dest_zip, "r") as zf:
-            zf.extractall(extract_dir)
+            csv_unsorted = []
+            seen = set()
+            for member in zf.infolist():
+                if member.is_dir() or not member.filename.lower().endswith(".csv"):
+                    continue
+                target = (extract_dir / member.filename).resolve()
+                if not target.is_relative_to(extract_dir.resolve()) or target in seen:
+                    raise ValueError("Invalid or duplicate CSV path")
+                seen.add(target)
+                csv_unsorted.append(Path(zf.extract(member, extract_dir)))
         logger.info(f"Extracted {dest_zip.name} to {extract_dir}")
-    except Exception as e:
+    except (OSError, zipfile.BadZipFile, RuntimeError) as e:
         # Unzip fail -> copy ZIP sang fail_data, KHÔNG move/xoá
         fail_path = fs_cfg.fail_dir / zip_path.name
         fail_path.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            if dest_zip.exists():
-                shutil.copy2(str(dest_zip), str(fail_path))
-            else:
-                # fallback: copy trực tiếp từ incoming nếu vì lý do gì đó dest_zip không tồn tại
-                shutil.copy2(str(zip_path), str(fail_path))
-            logger.error(f"Failed to unzip {zip_path.name}: {e} - copied to fail_data")
-        except Exception as copy_err:
-            logger.error(f"Failed to unzip {zip_path.name}: {e} - also failed to copy to fail_data: {copy_err}")
+        shutil.copy2(dest_zip, fail_path)
+        logger.error(f"Failed to unzip {zip_path.name}: {e} - copied to fail_data")
         raise RuntimeError(f"Failed to unzip: {zip_path.name}") from e
-
-    # 5) Tìm CSV đệ quy trong extract_dir
-    csv_unsorted = sorted([p for p in extract_dir.rglob("*") if p.is_file() and p.suffix.lower() == ".csv"])
-
-    if not csv_unsorted:
-        logger.warning(f"No CSV files found after unzipping {table_name}")
-        return {
-            **meta,
-            "extract_dir": extract_dir,
-            "csv_files": [],
-        }
 
     # 6) Đối với monthly mode: sắp CSV theo thời gian
     if mode == "monthly":

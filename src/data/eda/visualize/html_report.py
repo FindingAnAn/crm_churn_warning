@@ -8,7 +8,6 @@ so it can be opened in any browser without external dependencies.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -92,10 +91,12 @@ def _build_sections(charts: dict[str, str], metadata: dict) -> list[dict]:
 
     for cfg in _SECTION_CONFIG:
         if cfg.get("type") == "metadata":
-            sections.append({
-                "title": cfg["title"],
-                "content": _render_overview_html(metadata),
-            })
+            sections.append(
+                {
+                    "title": cfg["title"],
+                    "content": _render_overview_html(metadata),
+                }
+            )
             continue
 
         available = [c for c in cfg["charts"] if c in charts]
@@ -107,11 +108,13 @@ def _build_sections(charts: dict[str, str], metadata: dict) -> list[dict]:
             for c in available
         )
 
-        sections.append({
-            "title": cfg["title"],
-            "description": cfg.get("description", ""),
-            "content": img_html,
-        })
+        sections.append(
+            {
+                "title": cfg["title"],
+                "description": cfg.get("description", ""),
+                "content": img_html,
+            }
+        )
 
     return sections
 
@@ -119,16 +122,20 @@ def _build_sections(charts: dict[str, str], metadata: dict) -> list[dict]:
 def _render_overview_html(metadata: dict) -> str:
     """Render the data overview section as an HTML table."""
     rows = [
-        ("Total Rows", f"{metadata.get('n_rows', 'N/A'):,}" if isinstance(metadata.get('n_rows'), int) else metadata.get('n_rows', 'N/A')),
+        (
+            "Total Rows",
+            f"{metadata.get('n_rows', 'N/A'):,}"
+            if isinstance(metadata.get("n_rows"), int)
+            else metadata.get("n_rows", "N/A"),
+        ),
         ("Total Features", metadata.get("n_features", "N/A")),
         ("Has Target", "Yes" if metadata.get("has_target") else "No"),
         ("Has Temporal", "Yes" if metadata.get("has_temporal") else "No"),
-        ("Generated At", metadata.get("timestamp", datetime.now(tz=timezone.utc).isoformat())),
+        ("Generated At", metadata["timestamp"]),
     ]
 
     table_rows = "\n".join(
-        f"<tr><td class='meta-key'>{k}</td><td class='meta-val'>{v}</td></tr>"
-        for k, v in rows
+        f"<tr><td class='meta-key'>{k}</td><td class='meta-val'>{v}</td></tr>" for k, v in rows
     )
 
     return f"""
@@ -140,15 +147,15 @@ def _render_overview_html(metadata: dict) -> str:
 
 def _render_html(sections: list[dict], metadata: dict) -> str:
     """Render the complete HTML report."""
-    timestamp = metadata.get("timestamp", datetime.now(tz=timezone.utc).isoformat())
+    timestamp = metadata["timestamp"]
 
     sections_html = "\n".join(
         f"""
         <section class="report-section">
-            <h2>{s['title']}</h2>
-            {f"<p class='section-desc'>{s.get('description', '')}</p>" if s.get('description') else ""}
+            <h2>{s["title"]}</h2>
+            {f"<p class='section-desc'>{s['description']}</p>" if s.get("description") else ""}
             <div class="chart-container">
-                {s['content']}
+                {s["content"]}
             </div>
         </section>
         """
@@ -266,7 +273,8 @@ def _render_html(sections: list[dict], metadata: dict) -> str:
     <div class="container">
         <header>
             <h1>Churn Prediction — EDA Report</h1>
-            <p>Generated: {timestamp} | Features: {metadata.get('n_features', 'N/A')} | Rows: {metadata.get('n_rows', 'N/A'):,}</p>
+            <p>Generated: {timestamp} | Features: {metadata["n_features"]}
+            | Rows: {metadata["n_rows"]:,}</p>
         </header>
 
         {sections_html}

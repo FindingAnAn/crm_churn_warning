@@ -1,6 +1,4 @@
-"""Tests for correlation analysis.
-
-"""
+"""Tests for correlation analysis."""
 
 from __future__ import annotations
 
@@ -16,7 +14,9 @@ class TestComputeCorrelationMatrix:
     """Verify correlation matrix computation."""
 
     def test_should_return_identity_diagonal(
-        self, sample_df: pd.DataFrame, sample_feature_cols: list[str],
+        self,
+        sample_df: pd.DataFrame,
+        sample_feature_cols: list[str],
     ) -> None:
         corr = compute_correlation_matrix(sample_df, sample_feature_cols)
         for col in sample_feature_cols:
@@ -28,7 +28,9 @@ class TestComputeCorrelationMatrix:
         assert abs(corr.loc["x", "y"] - 1.0) < 1e-10
 
     def test_should_return_square_matrix(
-        self, sample_df: pd.DataFrame, sample_feature_cols: list[str],
+        self,
+        sample_df: pd.DataFrame,
+        sample_feature_cols: list[str],
     ) -> None:
         corr = compute_correlation_matrix(sample_df, sample_feature_cols)
         assert corr.shape == (3, 3)

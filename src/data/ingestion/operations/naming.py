@@ -11,12 +11,6 @@ CSV_RE = re.compile(
     re.IGNORECASE,
 )
 
-# CSV: tenbang.csv (snapshot - simplified format)
-CSV_SNAPSHOT_RE = re.compile(
-    r"(?P<base>[A-Za-z_][A-Za-z0-9_]*)\.csv$",
-    re.IGNORECASE,
-)
-
 
 def _mmdd_to_date(mmdd: str, year: int) -> date:
     mm = int(mmdd[:2])
@@ -31,32 +25,31 @@ def _parse_yymm(yymm: str):
     """
     yy = int(yymm[:2])
     mm = int(yymm[2:])
-    assert 1 <= mm <= 12, f"MM không hợp lệ trong yymm={yymm}"
+    if not 1 <= mm <= 12:
+        raise ValueError(f"Invalid month {yymm}")
     year = 2000 + yy
     return year, mm
 
 
 def parse_zip_and_decide_names(zip_path: Path) -> dict:
     m = ZIP_RE.fullmatch(zip_path.name)
-    assert m, f"Tên ZIP không hợp lệ: {zip_path.name}"
+    if not m:
+        raise ValueError(f"Tên ZIP không hợp lệ: {zip_path.name}")
 
     base = m.group("base")
     yymm = m.group("yymm")
     base_update = m.group("base_update")
-    update_ddmmyy = m.group("update_ddmmyy")  # Format: DDMMYY (ngày-tháng-năm)
+    if m.group("base_snapshot"):
+        base_update = m.group("base_snapshot")
+        update_ddmmyy = m.group("ddmmyy")
+    else:
+        update_ddmmyy = m.group("update_ddmmyy")  # Format: DDMMYY (ngày-tháng-năm)
 
     if yymm:
         year, month = _parse_yymm(yymm)
         table_name = f"{base}_{yymm}"  # ví dụ: bccp_orderitem_2501
         month_folder = table_name
         period_key_month = f"{year:04d}{month:02d}"
-
-        # Lấy các file CSV cho tháng (3 đợt)
-        csv_files = [
-            f"{base}_0101_0110_{year}.csv",
-            f"{base}_0111_0120_{year}.csv",
-            f"{base}_0121_0131_{year}.csv",
-        ]
 
         return {
             "base": base,
@@ -66,7 +59,6 @@ def parse_zip_and_decide_names(zip_path: Path) -> dict:
             "table_name": table_name,
             "month_folder": month_folder,
             "period_key_month": period_key_month,
-            "csv_files": csv_files,  # Danh sách các file CSV cho tháng
             "mode": "monthly",  # Dạng theo tháng
         }
 
@@ -84,15 +76,13 @@ def parse_zip_and_decide_names(zip_path: Path) -> dict:
         yy = int(update_ddmmyy[4:6])  # 2 ký tự cuối = năm
         yyyy = 2000 + yy  # Giả định 20xx (2000-2099)
 
-        period_key = f"{yyyy:04d}{mm:02d}{dd:02d}"  # YYYYMMDD: 20220325 (để sort đúng)
+        period_key = date(yyyy, mm, dd).strftime("%Y%m%d")  # YYYYMMDD: 20220325 (để sort đúng)
 
         return {
             "base": base_update,
-            "yymmdd": update_ddmmyy,  # Giữ key này để tương thích nếu cần, giá trị là raw string (DDMMYY)
             "table_name": table_name,
             "month_folder": month_folder,
             "period_key": period_key,  # Format chuẩn YYYYMMDD để sort
-            "csv_files": [],  # Sẽ được populate lại sau khi unzip
             "mode": "snapshot",  # Dạng snapshot (truncate & reload)
         }
 
@@ -106,27 +96,21 @@ def order_csvs_chronologically(csv_paths, expect_base: str, expect_year: int, ex
       - base phải khớp
       - start_mmdd & end_mmdd phải thuộc đúng (expect_year, expect_month)
     """
-    keyed, tail = [], []
+    keyed = []
     for p in csv_paths:
         m = CSV_RE.fullmatch(p.name)
         if not m or m["base"].lower() != expect_base.lower():
-            tail.append((999999, p.name, p))
-            continue
+            raise ValueError(f"Unexpected CSV: {p.name}")
 
         s_mmdd = m["start"]
         e_mmdd = m["end"]
         y = int(m["year"])
 
-        try:
-            ps = _mmdd_to_date(s_mmdd, y)
-            pe = _mmdd_to_date(e_mmdd, y)
-            if not (ps.year == pe.year == expect_year and ps.month == pe.month == expect_month):
-                raise AssertionError(f"{p.name} không thuộc {expect_month:02d}/{expect_year}.")
-            keyed.append((int(s_mmdd), p.name, p))
-        except Exception:
-            # nếu parse lỗi thì đẩy xuống cuối
-            tail.append((999999, p.name, p))
+        ps = _mmdd_to_date(s_mmdd, y)
+        pe = _mmdd_to_date(e_mmdd, y)
+        if not (ps.year == pe.year == expect_year and ps.month == pe.month == expect_month):
+            raise ValueError(f"{p.name} không thuộc {expect_month:02d}/{expect_year}.")
+        keyed.append((int(s_mmdd), p.name, p))
 
     keyed.sort(key=lambda x: (x[0], x[1]))
-    tail.sort(key=lambda x: x[1])
-    return [p for _, __, p in keyed] + [p for _, __, p in tail]
+    return [p for _, __, p in keyed]

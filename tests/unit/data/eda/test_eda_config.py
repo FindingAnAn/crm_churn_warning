@@ -1,6 +1,4 @@
-"""Tests for EdaConfig.
-
-"""
+"""Tests for EdaConfig."""
 
 from __future__ import annotations
 

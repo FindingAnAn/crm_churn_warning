@@ -13,3 +13,12 @@ model_bundles
 artifacts
 mlruns
 wandb
+
+.env.*
+**/.env*
+**/secret/
+**/secrets/
+**/conventions/
+.uv-cache/
+*.pem
+*.key

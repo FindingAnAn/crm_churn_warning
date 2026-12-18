@@ -1,6 +1,4 @@
-"""Shared fixtures for EDA tests.
-
-"""
+"""Shared fixtures for EDA tests."""
 
 from __future__ import annotations
 
@@ -37,11 +35,13 @@ def sample_df(sample_feature_cols: list[str]) -> pd.DataFrame:
     c[0] = 999.0
     c[1] = -999.0
 
-    return pd.DataFrame({
-        "feat_a": a,
-        "feat_b": b,
-        "feat_c": c,
-    })
+    return pd.DataFrame(
+        {
+            "feat_a": a,
+            "feat_b": b,
+            "feat_c": c,
+        }
+    )
 
 
 @pytest.fixture()
@@ -72,10 +72,12 @@ def monthly_dfs(sample_feature_cols: list[str]) -> dict[int, pd.DataFrame]:
     for i, yymm in enumerate([2501, 2502, 2503]):
         shift = i * 5  # progressive shift
         n = 150
-        result[yymm] = pd.DataFrame({
-            "feat_a": rng.normal(50 + shift, 10, n).round(2),
-            "feat_b": rng.normal(30 + shift, 8, n).round(2),
-            "feat_c": rng.normal(20, 5, n).round(2),
-        })
+        result[yymm] = pd.DataFrame(
+            {
+                "feat_a": rng.normal(50 + shift, 10, n).round(2),
+                "feat_b": rng.normal(30 + shift, 8, n).round(2),
+                "feat_c": rng.normal(20, 5, n).round(2),
+            }
+        )
 
     return result

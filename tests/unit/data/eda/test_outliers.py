@@ -1,6 +1,4 @@
-"""Tests for outlier detection.
-
-"""
+"""Tests for outlier detection."""
 
 from __future__ import annotations
 
@@ -32,7 +30,9 @@ class TestComputeOutlierStats:
         assert result.iloc[0]["zscore_outlier_count"] == 0
 
     def test_should_return_bounds_when_normal_data(
-        self, sample_df: pd.DataFrame, sample_feature_cols: list[str],
+        self,
+        sample_df: pd.DataFrame,
+        sample_feature_cols: list[str],
     ) -> None:
         result = compute_outlier_stats(sample_df, sample_feature_cols)
         row_a = result[result["feature_name"] == "feat_a"].iloc[0]
