@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
+import pandas as pd
 import pytest
 
-from modeling.evaluation.evaluator import best_threshold_by_fbeta
+from modeling.evaluation.evaluator import best_threshold_by_fbeta, evaluate_model
 
 
 class TestBestThresholdByFbeta:
@@ -23,7 +26,7 @@ class TestBestThresholdByFbeta:
         with pytest.raises(ValueError, match="both classes"):
             best_threshold_by_fbeta(np.array([label, label]), np.array([0.3, 0.7]))
 
-    def test_threshold_maximizes_f1(self):
+    def test_threshold_on_imbalanced_data(self):
         """Threshold should give reasonable Fbeta on imbalanced data."""
         rng = np.random.RandomState(42)
         y_true = np.array([0] * 80 + [1] * 20)
@@ -45,3 +48,13 @@ class TestBestThresholdByFbeta:
         y_prob = np.array([0.1, 0.9, 0.2, 0.8])
         result = best_threshold_by_fbeta(y_true, y_prob)
         assert isinstance(result, float)
+
+
+def test_precision_first_validation() -> None:
+    """The second positive comes after two false alerts."""
+    ds = SimpleNamespace(x_eval=None, y_eval=pd.Series([1, 0, 0, 1]))
+    model = SimpleNamespace(predict=lambda _: np.array([0.9, 0.8, 0.7, 0.6]))
+    metrics = evaluate_model(model, ds)
+    assert metrics["threshold"] == 0.9
+    assert metrics["f05"] == pytest.approx(5 / 6)
+    assert metrics["pr_auc"] == 0.75

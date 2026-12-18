@@ -18,8 +18,8 @@ def ensure_best_config_table(engine: Engine) -> None:
         best_threshold    DOUBLE PRECISION NOT NULL,
         best_spw          DOUBLE PRECISION NOT NULL,
 
-        metric_f2_val     DOUBLE PRECISION,
-        metric_roc_auc_val DOUBLE PRECISION,
+        metric_f05_val     DOUBLE PRECISION,
+        metric_pr_auc_val DOUBLE PRECISION,
         val_month         INT,
         target_month      INT,
 
@@ -28,7 +28,7 @@ def ensure_best_config_table(engine: Engine) -> None:
 
         -- production gating
         is_accepted       BOOLEAN NOT NULL DEFAULT TRUE,
-        prev_accepted_f2  DOUBLE PRECISION,
+        prev_accepted_f05  DOUBLE PRECISION,
         accept_rule       TEXT,
         accepted_at       TIMESTAMP,
 
@@ -44,17 +44,17 @@ def ensure_best_config_table(engine: Engine) -> None:
     # add new columns if table already existed
     alter_sql = """
     ALTER TABLE data_static.model_best_config
-    ADD COLUMN IF NOT EXISTS metric_f2_val DOUBLE PRECISION;
+    ADD COLUMN IF NOT EXISTS metric_f05_val DOUBLE PRECISION;
 
     ALTER TABLE data_static.model_best_config
-    ADD COLUMN IF NOT EXISTS metric_roc_auc_val DOUBLE PRECISION;
+    ADD COLUMN IF NOT EXISTS metric_pr_auc_val DOUBLE PRECISION;
 
     ALTER TABLE data_static.model_best_config
     ADD COLUMN IF NOT EXISTS is_accepted BOOLEAN NOT NULL DEFAULT TRUE;
 
 
     ALTER TABLE data_static.model_best_config
-    ADD COLUMN IF NOT EXISTS prev_accepted_f2 DOUBLE PRECISION;
+    ADD COLUMN IF NOT EXISTS prev_accepted_f05 DOUBLE PRECISION;
 
     ALTER TABLE data_static.model_best_config
     ADD COLUMN IF NOT EXISTS accept_rule TEXT;
@@ -75,30 +75,30 @@ def upsert_best_config(engine: Engine, best_config: dict) -> None:
         as_of_month, horizon,
         best_k, use_static,
         best_threshold, best_spw,
-        metric_f2_val, metric_roc_auc_val, val_month, target_month,
+        metric_f05_val, metric_pr_auc_val, val_month, target_month,
         notes,
-        is_accepted, prev_accepted_f2, accept_rule, accepted_at
+        is_accepted, prev_accepted_f05, accept_rule, accepted_at
     )
     VALUES (
         :as_of_month, :horizon,
         :best_k, :use_static,
         :best_threshold, :best_spw,
-        :metric_f2_val, :metric_roc_auc_val, :val_month, :target_month,
+        :metric_f05_val, :metric_pr_auc_val, :val_month, :target_month,
         :notes,
-        :is_accepted, :prev_accepted_f2, :accept_rule, :accepted_at
+        :is_accepted, :prev_accepted_f05, :accept_rule, :accepted_at
     )
     ON CONFLICT (as_of_month, horizon) DO UPDATE SET
         best_k=EXCLUDED.best_k,
         use_static=EXCLUDED.use_static,
         best_threshold=EXCLUDED.best_threshold,
         best_spw=EXCLUDED.best_spw,
-        metric_f2_val=EXCLUDED.metric_f2_val,
-        metric_roc_auc_val=EXCLUDED.metric_roc_auc_val,
+        metric_f05_val=EXCLUDED.metric_f05_val,
+        metric_pr_auc_val=EXCLUDED.metric_pr_auc_val,
         val_month=EXCLUDED.val_month,
         target_month=EXCLUDED.target_month,
         created_at=now(),
         notes=EXCLUDED.notes, is_accepted=EXCLUDED.is_accepted,
-        prev_accepted_f2=EXCLUDED.prev_accepted_f2, accept_rule=EXCLUDED.accept_rule,
+        prev_accepted_f05=EXCLUDED.prev_accepted_f05, accept_rule=EXCLUDED.accept_rule,
         accepted_at=EXCLUDED.accepted_at;
     """
     with engine.begin() as conn:
@@ -108,7 +108,7 @@ def upsert_best_config(engine: Engine, best_config: dict) -> None:
 def load_pu_baseline(engine: Engine, model_code: str, month: int) -> float | None:
     """Compare only accepted PU runs before this cutoff."""
     query = text("""
-        SELECT metric_f2_val FROM data_static.model_best_config
+        SELECT metric_f05_val FROM data_static.model_best_config
         WHERE notes=:code AND horizon=2 AND is_accepted AND as_of_month<:month
         ORDER BY as_of_month DESC LIMIT 1
     """)

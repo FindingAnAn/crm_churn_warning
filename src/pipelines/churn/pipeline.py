@@ -20,7 +20,7 @@ from modeling.serving.scorer import compute_reasons, compute_score_stats, score_
 from modeling.training.trainer import train_model
 from settings.churn import NUMERIC_FEATURES
 
-MODEL_CODE = "churn_pu_202612"
+MODEL_CODE = "churn_pu_20260912"
 
 
 def run_churn_pipeline(
@@ -31,13 +31,13 @@ def run_churn_pipeline(
     ds = run_dataset_pipeline(engine, as_of, train_months)
     model = train_model(ds, config)
     metrics = evaluate_model(model, ds)
-    passed, message = check_guardrail(metrics, min_f2=config.min_f2, min_roc_auc=config.min_roc_auc)
+    passed, message = check_guardrail(metrics, min_f05=config.min_f05, min_pr_auc=config.min_pr_auc)
     if not passed:
         raise ValueError(message)
     ensure_best_config_table(engine)
     month = int(as_of.strftime("%y%m"))
     previous = load_pu_baseline(engine, MODEL_CODE, month)
-    accepted, rule = check_accept_reject(metrics["f2"], previous, eps=config.f2_improve_eps)
+    accepted, rule = check_accept_reject(metrics["f05"], previous, eps=config.f05_improve_eps)
     if not accepted:
         return {"status": rule, "metrics": metrics}
 
@@ -70,13 +70,13 @@ def run_churn_pipeline(
             use_static=False,
             best_threshold=threshold,
             best_spw=config.scale_pos_weight,
-            metric_f2_val=metrics["f2"],
-            metric_roc_auc_val=metrics["roc_auc"],
+            metric_f05_val=metrics["f05"],
+            metric_pr_auc_val=metrics["pr_auc"],
             val_month=int((as_of - pd.DateOffset(months=2)).strftime("%y%m")),
             target_month=month,
             notes=MODEL_CODE,
             is_accepted=True,
-            prev_accepted_f2=previous,
+            prev_accepted_f05=previous,
             accept_rule=rule,
             accepted_at=pd.Timestamp.now(tz="UTC"),
         ),

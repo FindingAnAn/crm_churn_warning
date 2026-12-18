@@ -1,4 +1,4 @@
-# Churn PU · churn_pu_202612
+# Churn PU
 
 ## Nhãn theo khách và thời điểm
 
@@ -23,7 +23,7 @@ Ví dụ tháng chốt 12/2026, một cửa sổ train.
 | Validation | 08–10/2026 | 11–12/2026 |
 | Chấm điểm | 10–12/2026 | Dự báo 01–02/2027 |
 
-Với nhiều cửa sổ train, lùi T từng tháng. Validation chỉ dùng khách có nhãn thực. Mô hình chọn ngưỡng tối đa F2 trên validation, vì vậy đây không phải kết quả kiểm định độc lập. Khách được CSKH tiếp cận có thể khác toàn bộ khách active.
+Với nhiều cửa sổ train, lùi T từng tháng. Validation chỉ dùng khách có nhãn thực. Mô hình chọn ngưỡng tối đa F0.5 trên validation, vì vậy đây không phải kết quả kiểm định độc lập. Khách được CSKH tiếp cận có thể khác toàn bộ khách active.
 
 ## Huấn luyện
 
@@ -32,3 +32,9 @@ Bagging PU kết hợp nhãn âm thật và nhãn dương suy ra. Mỗi XGBoost 
 Điểm trung bình của các model dùng để xếp hạng. Cột lưu trữ `churn_probability` chưa được hiệu chỉnh xác suất theo tỷ lệ churn thực tế. Giảm đơn có thể do mùa vụ. Cần đối chiếu nhãn sau đó trước khi kết luận hiệu quả.
 
 Khi xuất cảnh báo, dùng ngưỡng cao hơn giữa ngưỡng validation và phân vị 90% của điểm hiện tại. Nếu nhiều khách đồng điểm, tỷ lệ được chọn có thể vượt 10%.
+
+## Đánh giá danh sách gọi
+
+F0.5 ưu tiên precision để hạn chế cuộc gọi sai đối tượng. PR-AUC được tính bằng Average Precision trên toàn bộ thứ hạng có nhãn. Hai mức sàn cấu hình là 0,10 và 0,05, cần hiệu chỉnh theo tỷ lệ churn và chi phí liên hệ. Sau khi qua cả hai, F0.5 phải tăng hơn 0,000001 so với lần được duyệt trước cùng phiên bản nếu đã có.
+
+Đánh giá chiến dịch riêng bằng số liên hệ, tỷ lệ giữ chân và chi phí mỗi khách giữ được. Chỉ số validation không đo tác động của cuộc gọi.

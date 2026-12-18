@@ -118,8 +118,10 @@ def test_monthly_pipeline(monkeypatch, tmp_path):
     )
     result = pipeline.run_churn_pipeline(None, pd.Timestamp("2026-12-01"), 1, tmp_path)
     assert result["status"] == "accepted_no_previous"
+    assert exported[0]["metric_f05_val"] == metrics["f05"]
+    assert exported[0]["metric_pr_auc_val"] == metrics["pr_auc"]
     assert exported[0]["best_threshold"] == scores["threshold_used"].iat[0]
     monkeypatch.setattr(pipeline, "load_pu_baseline", lambda *args: 1.0)
     result = pipeline.run_churn_pipeline(None, pd.Timestamp("2026-12-01"), 1, tmp_path)
-    assert result["status"] == "rejected_f2_not_improved"
+    assert result["status"] == "rejected_f05_not_improved"
     assert len(exported) == 1
