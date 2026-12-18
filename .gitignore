@@ -1,82 +1,122 @@
-# ══════════════════════════════════════
-# ds_churn — .gitignore
-# ══════════════════════════════════════
+# Local settings and credentials
+.env
+.env.*
+*.env
+*.env.*
+!.env.example
+secret/
+secrets/
+.secret/
+.secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.kubeconfig
+.kube/
+.aws/
+.netrc
+credentials.*
+*credentials*.json
+*service-account*.json
+*service_account*.json
+*secret*.yaml
+*secret*.yml
+*secret*.json
+*secret*.toml
+*.local.*
+values-local.yaml
+/config/dev/
+/config/prod/
+/config/production/
 
-# ── Python ─────────────────────────────
+# Local conventions and agent state
+conventions/
+convention/
+AGENTS.md
+.agents/
+.codex/
+.claude/
+.cursor/
+.windsurf/
+.antigravity/
+.aider/
+.continue/
+.codeium/
+
+# Raw data, extracts, model artifacts and reports
+/data/
+/datasets/
+/features/
+/models/
+/scores/
+/model_bundles/
+/outputs/
+/reports/
+artifacts/
+logs/
+mlruns/
+wandb/
+*.log
+*.csv
+*.tsv
+*.jsonl
+*.ndjson
+*.parquet
+*.orc
+*.avro
+*.feather
+*.arrow
+*.npy
+*.npz
+*.xls*
+*.db
+*.sqlite*
+*.dump
+*.backup
+*.sql.bak
+*.dmp
+*.bak
+*.sql.gz
+*.zip
+*.rar
+*.7z
+*.tar
+*.gz
+*.bz2
+*.xz
+*.pkl
+*.pickle
+*.joblib
+*.onnx
+*.h5
+*.pt
+*.ubj
+*.model
+
+# Python, notebooks and local tooling
+.venv/
+venv/
+env/
+.uv-cache/
 __pycache__/
 *.py[cod]
-*.pyo
 *.egg-info/
 *.egg
-dist/
-build/
 *.whl
-.eggs/
+build/
+dist/
 .pytest_cache/
-
-# ── Virtual environments ──────────────
-venv/
-.venv/
-env/
-
-# ── IDE ────────────────────────────────
+.ruff_cache/
+.mypy_cache/
+.coverage*
+htmlcov/
+.ipynb_checkpoints/
 .vscode/
 .idea/
 *.swp
 *.swo
-
-# ── Env files with real secrets ────────
-.env
-!.env.example
-config/.env.*
-
-# ── Data & Artifacts (.gitignored) ─────
-artifacts/
-/model_bundles/
-/data/                  # root-level data/ only (CSV từ DE, local dev)
-!src/data/              # KEEP: src/data/ là Python source code
-logs/
-*.pkl
-*.joblib
-*.h5
-*.onnx
-*.parquet
-*.csv
-*.xls
-*.xlsx
-*.xlsm
-*.xlsb
-*.xlxs
-*.zip
-*.rar
-*.7z
-
-# ── ML experiment tracking ─────────────
-mlruns/
-wandb/
-
-# ── OS files ───────────────────────────
+*.exe
 .DS_Store
 Thumbs.db
-*.exe
-
-# ── Notebook checkpoints ──────────────
-.ipynb_checkpoints/
-
-# ── AI Agent local state ──────────────
-# Claude Code: keep .claude/commands/ (shared slash commands)
-# but exclude all local runtime state
-.claude/settings.local.json
-.claude/worktrees/
-.claude/memory/
-.claude/*.lock
-.claude/statsig/
-.claude/todos/
-.claude/projects/
-# Antigravity / other agents
-.antigravity/
-.cursor/
-.windsurf/
-.aider/
-.continue/
-.codeium/
